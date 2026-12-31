@@ -1,18 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿namespace MyProject.Data.Models;
 
-namespace MyProject.Data.Models
+public class Manager
 {
-    //מנהל
-    public class Manager
-    {
-        // קוד מנהל - מפתח ראשי
-        public int ManagerId { get; set; }
+    public int ManagerId { get; set; }
 
-        // שם מנהל
-        public string ManagerName { get; set; }
-    }
+    public string Email { get; set; } = string.Empty;
+
+    public string ManagerName { get; set; } = string.Empty;
+
+    public string PasswordHash { get; set; } = string.Empty;
 }

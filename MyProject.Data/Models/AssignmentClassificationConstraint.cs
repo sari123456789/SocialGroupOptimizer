@@ -1,21 +1,18 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿namespace MyProject.Data.Models;
 
-namespace MyProject.Data.Models
+/// <summary>
+/// הגדרת אילוץ סיווג על מימד מסוים בריצת שיבוץ.
+/// </summary>
+/// <remarks>
+/// <para>מצביע על <see cref="ClassificationDimensionId"/> — לא על רמה בודדת.</para>
+/// <para><see cref="IsBalanceOrSeparation"/> == true → אילוץ איזון יחסי בליבה; false → הפרדה הומוגנית בקבוצות.</para>
+/// <para>רשימת הרמות לאילוץ נגזרת מכל ה־<c>ClassificationLevels</c> של אותו מימד.</para>
+/// </remarks>
+public class AssignmentClassificationConstraint
 {
-    //אילוצי סיווגים לשיבוץ
-    public class AssignmentClassificationConstraint
-    {
-        // קוד שיבוץ - מפתח זר
-        public int AssignmentId { get; set; }
+    public int AssignmentId { get; set; }
 
-        // קוד סיווג - מפתח זר
-        public int ClassificationId { get; set; }
+    public int ClassificationDimensionId { get; set; }
 
-        // סיווג איזון או הפרדה
-        public bool IsBalanceOrSeparation { get; set; }
-    }
+    public bool IsBalanceOrSeparation { get; set; }
 }
