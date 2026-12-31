@@ -1,9 +1,7 @@
 using MyProject.BL.Algorithm.InitialPlacement.Results;
-using MyProject.BL.Algorithm.LocalSearch.RuntimeData;
 using MyProject.Core.Domain.Constraints;
 using MyProject.Core.Domain.Entities;
 using MyProject.Core.Domain.ValueObjects;
-
 namespace MyProject.BL.Algorithm.InitialPlacement.Placement;
 
 /// <summary>
@@ -11,14 +9,11 @@ namespace MyProject.BL.Algorithm.InitialPlacement.Placement;
 /// המחלקה משתתפת בשלב השיבוץ הראשוני — אחרי בדיקת היתכנות ובניית יחידות חובה.
 /// </summary>
 /// <remarks>
-/// סדר שיבוץ: יחידות חובה מהגדולות לקטנות, ואז משתתפים יחידניים.
-/// </remarks>
+/// סדר שיבוץ: כל יחידות השיבוץ (כולל בודדים) מהגדולות לקטנות./// </remarks>
 public sealed class GreedyPlacementBuilder
 {
     /// <summary>
     /// תפקיד הפונקציה: מנסה לבנות חלוקה ראשונית עבור כל המשתתפים.
-    /// קלט עיקרי: קלט שיבוץ, מפת יחידות חובה.
-    /// פלט עיקרי: רשימת קבוצות או null בכישלון.
     /// </summary>
     public IReadOnlyList<Group>? TryBuild(InitialPlacementInput input, MandatoryUnitMap mandatoryUnits)
     {
@@ -26,9 +21,7 @@ public sealed class GreedyPlacementBuilder
     }
 
     /// <summary>
-    /// תפקיד הפונקציה: מנסה לבנות חלוקה עם פירוט שגיאות בעברית בכישלון.
-    /// קלט עיקרי: קלט שיבוץ, יחידות חובה.
-    /// פלט עיקרי: GreedyBuildResult — קבוצות או הודעות כשלון.
+    /// תפקיד הפונקציה: מנסה לבנות חלוקה עם פירוט שגיאות .
     /// </summary>
     public GreedyBuildResult TryBuild(
         InitialPlacementInput input,
@@ -67,21 +60,16 @@ public sealed class GreedyPlacementBuilder
         // היא ממירה אילוצי "אסור ביחד" למבנה בדיקה מהיר בזמן שיבוץ.
         var forbiddenLookup = BuildForbiddenLookup(forbiddenPairs);
         var useFixedLayout = UsesFixedGroupLayout(input);// האם יש אילוצי קיבולת שמחייבים גודל קבוע לכל קבוצה.
-        var candidateScorer = useFixedLayout ? null : BuildCandidateScorer(input);// בונה אובייקט שמחשב ניקוד למועמדים לקבוצות — נבנה רק אם אין אילוצי קיבולת שמחייבים גודל קבוע.
-        var preferenceIndex = useFixedLayout ? null : ParticipantPreferenceIndex.Create(input.Participants);// אינדקס העדפות משתתפים — נבנה רק אם אין אילוצי קיבולת שמחייבים גודל קבוע.
-        var remainingToAssign = input.Participants.Count; //כמות משתתפים שעדיין לא שובצו.
+        var candidateScorer = useFixedLayout ? null : BuildCandidateScorer(input);
+        var remainingToAssign = input.Participants.Count;
 
         var unitsByDescendingSize = mandatoryUnits.Units
-            // תחביר מיון יורד: קודם משבצים יחידות גדולות, כי הן קשות יותר להצבה.
             .OrderByDescending(kv => kv.Value.Count)
             .ToList();
-        //אוסף של משתתפים ששובצו
-        var assignedParticipants = new HashSet<ParticipantId>();
 
         foreach (var (_, members) in unitsByDescendingSize)
         {
-            // מזהה יחידה לא חשוב כאן רק חברי היחידה
-            //בדיקת קיבולת וקונפליקטים אסורים כדי למצוא קבוצה מתאימה ליחידה כולה.
+            //מציאת קבוצה ליחידה
             var targetGroup = FindGroupForUnit(
                 members,
                 slots,
@@ -102,63 +90,16 @@ public sealed class GreedyPlacementBuilder
                     : new[] { reason };
                 return new GreedyBuildResult(null, buildErrors);
             }
-
-            // כאן ההשמה נעשית ברמת יחידה:
-            // כל חברי members מוכנסים לאותה קבוצה targetGroup.
+            
             foreach (var member in members)
             {
                 slots[targetGroup].Add(member);
-                assignedParticipants.Add(member);
             }
 
             remainingToAssign -= members.Count;
         }
 
-        var singletons = input.Participants
-            .Select(p => p.Id)
-            .Where(id => !assignedParticipants.Contains(id));
-
-        if (!useFixedLayout && preferenceIndex is not null)
-        {
-            singletons = singletons
-                .OrderByDescending(id =>
-                    preferenceIndex.GetPreferredByParticipant(id).Count
-                    + preferenceIndex.GetParticipantsWhoPrefer(id).Count)
-                .ThenBy(id => id.Value, StringComparer.Ordinal);
-        }
-
-        foreach (var participantId in singletons)
-        {
-            // FindGroupForSingleton היא גרסה יחידנית לאותה בדיקת התאמה.
-            var targetGroup = FindGroupForSingleton(
-                participantId,
-                slots,
-                capacities,
-                forbiddenLookup,
-                candidateScorer,
-                remainingToAssign,
-                useFixedLayout);
-            if (targetGroup < 0)
-            {
-                var reason = InfeasibilityExplanationBuilder.DescribeUnitPlacementFailure(
-                    new[] { participantId },
-                    slots,
-                    capacities,
-                    forbiddenLookup);
-                buildErrors = string.IsNullOrWhiteSpace(reason)
-                    ? new[] { $"לא ניתן לשבץ את משתתף {participantId} — אין קבוצה מתאימה." }
-                    : new[] { reason };
-                return new GreedyBuildResult(null, buildErrors);
-            }
-
-            slots[targetGroup].Add(participantId);
-            remainingToAssign--;
-        }
-
-        return new GreedyBuildResult(BuildGroups(slots), Array.Empty<string>());
-        // BuildGroups (מתודה בהמשך הקובץ) ממירה את מבנה ה-slots
-        // ליישויות Group של שכבת Core.
-    }
+        return new GreedyBuildResult(BuildGroups(slots), Array.Empty<string>());    }
     /// <summary>
     /// תפקיד הפונקציה: קובעת כמה קבוצות לפתוח לפי אילוצי GroupCount ו-GroupSize.
     /// </summary>
@@ -439,32 +380,7 @@ public sealed class GreedyPlacementBuilder
     }
 
     /// <summary>
-    /// תפקיד הפונקציה: בוחרת קבוצה למשתתף יחיד — עוטפת את FindGroupForUnit ליחידה בגודל 1.
-    /// קלט עיקרי: מזהה משתתף ומצב השיבוץ.
-    /// פלט עיקרי: מזהה קבוצה או -1.
-    /// </summary>
-    private static int FindGroupForSingleton(
-        ParticipantId participantId,
-        Dictionary<int, List<ParticipantId>> slots,
-        Dictionary<int, int> capacities,
-        Dictionary<ParticipantId, HashSet<ParticipantId>> forbiddenLookup,
-        GreedyGroupCandidateScorer? candidateScorer,
-        int remainingParticipantsToAssign,
-        bool useFixedLayout)
-    {
-        return FindGroupForUnit(
-            new[] { participantId },
-            slots,
-            capacities,
-            forbiddenLookup,
-            candidateScorer,
-            remainingParticipantsToAssign,
-            useFixedLayout);
-    }
-
-    /// <summary>
-    /// תפקיד הפונקציה: בודקת האם הכנסת משתתפים לקבוצה תיצור זוג אסור.
-    /// קלט עיקרי: נכנסים, חברים קיימים, טבלת איסורים.
+    /// תפקיד הפונקציה: בודקת האם הכנסת משתתפים לקבוצה תיצור זוג אסור.    /// קלט עיקרי: נכנסים, חברים קיימים, טבלת איסורים.
     /// פלט עיקרי: true אם יש קונפליקט.
     /// </summary>
     private static bool HasForbiddenConflict(

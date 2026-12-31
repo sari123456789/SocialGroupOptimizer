@@ -160,7 +160,7 @@ public sealed class InitialPlacementOrchestrator
         var mutableGroups = builtGroups.ToList();
         // TryRepair נמצא במחלקה LocalRepairEngine (קובץ Placement/LocalRepairEngine.cs).
         // הוא מבצע תיקון ברמת יחידות שיבוץ שלמות, בלי לפצל יחידת חובה.
-        if (_repairEngine.TryRepair(mutableGroups, input, mandatoryUnits, _settings.RepairAttempts, out var repairErrors))
+        if (_repairEngine.TryRepair(mutableGroups, input, mandatoryUnits, out var repairErrors))
         {
             return InitialPlacementResult.Success(new Assignment(mutableGroups));
         }
@@ -249,11 +249,11 @@ public sealed class InitialPlacementOrchestrator
         {
             foreach (var message in source)
             {
-                var translated = InfeasibilityExplanationBuilder.TranslatePublic(message);
-                if (!string.IsNullOrWhiteSpace(translated) && seen.Add(translated))
-                {
-                    merged.Add(translated);
-                }
+            var translated = InfeasibilityExplanationBuilder.TranslatePublic(message);
+            if (!string.IsNullOrWhiteSpace(translated) && seen.Add(translated))
+            {
+                merged.Add(translated);
+            }
             }
         }
 

@@ -239,7 +239,6 @@ public sealed class AssignmentPlacementLoader
             context,
             identityLookup,
             assignmentId,
-            coreParticipants.Count,
             maxScaledDeviation));
 
         // חייב להיות לפחות אילוץ אחד

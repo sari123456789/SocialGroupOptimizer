@@ -34,7 +34,7 @@ export function ParticipantForm({
   initialClassifications = {},
   initialPreferences = [],
   showPreferences = true,
-  requireClassifications = true,
+  requireClassifications = false,
   onCancel,
   onSubmit,
 }: ParticipantFormProps) {
@@ -155,6 +155,9 @@ export function ParticipantForm({
       <div className="mt-5">
         <p className="text-sm font-medium text-slate-700">סיווגים</p>
         <div className="mt-2 flex flex-wrap gap-2">
+          {Object.keys(classifications).length === 0 && (
+            <span className="text-sm text-slate-500">לא הוגדרו סיווגים.</span>
+          )}
           {Object.entries(classifications).map(([dimension, level]) => (
             <span
               key={dimension}

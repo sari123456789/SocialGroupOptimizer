@@ -170,13 +170,6 @@ public sealed class AssignmentEditorService
             return AssignmentEditResult.Fail($"תעודת זהות {identityError}.");
         }
 
-        // חייב להיות לפחות סיווג אחד
-        if (request.Classifications.Count == 0)
-        {
-            // בלי סיווגים אי אפשר להוסיף משתתף
-            return AssignmentEditResult.Fail("יש להגדיר לפחות סיווג אחד.");
-        }
-
         //   שלב 2: הרשאה  
         if (!await _assignmentLoader.AssignmentBelongsToManagerAsync(assignmentId, managerId, cancellationToken))
         {
@@ -348,11 +341,6 @@ public sealed class AssignmentEditorService
         //   שלב 4: החלפת סיווגים   
         if (request.Classifications is not null)
         {
-            if (request.Classifications.Count == 0)
-            {
-                return AssignmentEditResult.Fail("יש להגדיר לפחות סיווג אחד.");
-            }
-
             // מוחקים את כל הסיווגים הקיימים — מחליפים במלואם (לא merge חלקי).
             var existing = await _db.ParticipantClassifications
                 .Where(entry => entry.ParticipantAssignmentId == participantAssignment.ParticipantAssignmentId)
@@ -640,6 +628,16 @@ public sealed class AssignmentEditorService
             return AssignmentEditResult.Fail("אילוץ על מימד זה כבר קיים.");
         }
 
+        var missingClassificationErrors = await ValidateAllParticipantsHaveClassificationAsync(
+            assignmentId,
+            dimension.ClassificationDimensionId,
+            trimmedDimensionCode,
+            cancellationToken);
+        if (missingClassificationErrors.Count > 0)
+        {
+            return AssignmentEditResult.Fail(missingClassificationErrors);
+        }
+
         //  שלב 5: הוספה + שמירה 
         // IsBalanceOrSeparation=true → Balance; false → Separation.
         _db.AssignmentClassificationConstraints.Add(new AssignmentClassificationConstraint
@@ -655,6 +653,54 @@ public sealed class AssignmentEditorService
         return detail is null
             ? AssignmentEditResult.Fail("החלוקה לא נמצאה.")
             : AssignmentEditResult.Ok(detail);
+    }
+
+    /// <summary>
+    /// מוודא שלכל משתתפי החלוקה יש סיווג במימד שעליו רוצים להגדיר אילוץ.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> ValidateAllParticipantsHaveClassificationAsync(
+        int assignmentId,
+        int classificationDimensionId,
+        string dimensionCode,
+        CancellationToken cancellationToken)
+    {
+        var missingParticipants = await (
+            from participantAssignment in _db.ParticipantAssignments.AsNoTracking()
+            where participantAssignment.AssignmentId == assignmentId
+            join participant in _db.Participants.AsNoTracking()
+                on participantAssignment.ParticipantId equals participant.ParticipantId
+            where !_db.ParticipantClassifications.AsNoTracking().Any(classification =>
+                classification.ParticipantAssignmentId == participantAssignment.ParticipantAssignmentId
+                && classification.ClassificationDimensionId == classificationDimensionId)
+            orderby participant.ParticipantName, participant.IsraeliIdentityNumber
+            select new
+            {
+                participant.ParticipantName,
+                participant.IsraeliIdentityNumber,
+            })
+            .Take(6)
+            .ToListAsync(cancellationToken);
+
+        if (missingParticipants.Count == 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        var examples = missingParticipants
+            .Take(5)
+            .Select(participant => string.IsNullOrWhiteSpace(participant.ParticipantName)
+                ? participant.IsraeliIdentityNumber
+                : $"{participant.ParticipantName} ({participant.IsraeliIdentityNumber})")
+            .ToList();
+
+        var suffix = missingParticipants.Count > examples.Count
+            ? " ועוד משתתפים נוספים"
+            : string.Empty;
+
+        return new[]
+        {
+            $"לא ניתן להוסיף אילוץ סיווג במימד '{dimensionCode}' כי חסר סיווג במימד זה למשתתפים: {string.Join(", ", examples)}{suffix}.",
+        };
     }
 
     /// <summary>

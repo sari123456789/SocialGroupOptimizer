@@ -10,9 +10,21 @@ using MyProject.Core.Domain.ValueObjects;
 namespace MyProject.BL.Algorithm.LocalSearch.GroupRebalance.Strategies;
 
 /// <summary>
-/// אסטרטגיית איזון קבוצות: אוספת אשכול חברים מפוצל לקבוצת יעד אחת, עם פיצוי לשמירת גודל.
-/// מופעלת כ-fallback אחרי שחיפוש מקומי נעצר ללא שיפור נוסף.
+/// אסטרטגיית איזון קבוצות — אוספת אשכול חברים מפוצל לקבוצת יעד, עם פיצוי לשמירת גודל.
 /// </summary>
+/// <remarks>
+/// <para><b>מתי רץ:</b> אחרי שחיפוש מקומי נעצר — מתזמר ב-<see cref="Improvement.AssignmentImprovementOrchestrator"/>.</para>
+/// <para><b>שונה מ-Local Search:</b> משתמש ב-<see cref="MoveType.Transfer"/> (חבילות), לא ב-Swap בודד.</para>
+/// <para><b>זרימה לכל אשכול מפוצל:</b></para>
+/// <list type="number">
+///   <item><description>דירוג קבוצות יעד — זו עם הכי הרבה חברי אשכול קודם</description></item>
+///   <item><description>איסוף — <see cref="ClusterGatheringPlanner"/></description></item>
+///   <item><description>חישוב דלתות — <see cref="GroupDeltaCalculator"/></description></item>
+///   <item><description>פיצוי — <see cref="CompensationPlanner"/></description></item>
+///   <item><description>הערכה — <see cref="GroupRebalanceEvaluator"/>; שומרים את הטוב ביותר</description></item>
+/// </list>
+/// <para>בכל מעבר מחילים רק את <b>ההצעה הטובה ביותר</b> אחת — לא את כל האשכולות.</para>
+/// </remarks>
 public sealed class SplitClusterRebalanceStrategy
 {
     private readonly GroupRebalanceEvaluator _evaluator;
@@ -22,13 +34,9 @@ public sealed class SplitClusterRebalanceStrategy
         _evaluator = evaluator ?? throw new ArgumentNullException(nameof(evaluator));
     }
 
-    public GroupRebalanceResult? TryFindBestImprovement(
-        AssignmentState currentState,
-        RuntimeDataSnapshot snapshot,
-        GroupRebalanceEvaluationContext context,
-        MandatoryUnitMap? mandatoryUnits = null) =>
-        SearchForBestImprovement(currentState, snapshot, context, mandatoryUnits).BestResult;
-
+    /// <summary>
+    /// סורק את כל האשכולות המפוצלים, מעריך מועמדים, ומחזיר את הטוב ביותר + סטטיסטיקות.
+    /// </summary>
     public GroupRebalanceSearchOutcome SearchForBestImprovement(
         AssignmentState currentState,
         RuntimeDataSnapshot snapshot,
@@ -49,12 +57,12 @@ public sealed class SplitClusterRebalanceStrategy
         {
             throw new ArgumentNullException(nameof(context));
         }
-
+        // יצירת מנוע מונה כפילויות
         var deduplicator = new GroupRebalanceDeduplicator();
+        // משתנה שיוצג בסופו של דבר
         GroupRebalanceResult? bestResult = null;
-        var splitClusterCount = 0;
-        var candidatesEvaluated = 0;
 
+        // עבור כל קבוצה סגורה 
         foreach (var profile in snapshot.ClosedFriendGroupProfiles)
         {
             // מטפלים רק באשכולות שחבריהם מפוזרים על יותר מקבוצה אחת.
@@ -63,12 +71,12 @@ public sealed class SplitClusterRebalanceStrategy
                 continue;
             }
 
-            splitClusterCount++;
-            // קבוצת יעד מועדפת: זו שכבר מכילה הכי הרבה חברי האשכול.
+            // מדרג קבוצות יעד — קודם זו עם הכי הרבה חברי אשכול (שובר שוויון לפי מזהה קבוצה).
             var targetGroups = RankTargetGroups(currentState, profile);
 
             foreach (var targetGroupId in targetGroups)
             {
+                // שלב 1: בנית מועמדי העברות איסוף כלומר מועמדים להעברה מקבוצת המשתתף לקבוצה יעד.
                 var gatheringMoves = ClusterGatheringPlanner.BuildGatheringTransfers(
                     currentState,
                     profile,
@@ -78,9 +86,9 @@ public sealed class SplitClusterRebalanceStrategy
                 {
                     continue;
                 }
-
+                
                 var gatheringDeltas = GroupDeltaCalculator.Calculate(gatheringMoves);
-                // פיצוי: מוציאים מקבוצת היעד את מי שאיבדו בקבוצות אחרות.
+                // שלב 2: פיצוי — מוציאים מקבוצת היעד לקבוצות שאיבדו באיסוף.
                 var compensationPackages = CompensationPlanner.BuildCompensationPackages(
                     currentState,
                     targetGroupId,
@@ -92,14 +100,12 @@ public sealed class SplitClusterRebalanceStrategy
                 foreach (var compensationMoves in compensationPackages)
                 {
                     var allMoves = CombineMoves(gatheringMoves, compensationMoves);
-                    var compensationType = ResolveCompensationType(compensationMoves.Count);
 
                     var candidate = new GroupRebalanceCandidate(
                         profile.ClusterId,
                         profile.Members,
                         targetGroupId,
                         allMoves,
-                        compensationType,
                         reason: $"Gather split cluster {profile.ClusterId} into group {targetGroupId.Value}",
                         priority: profile.DensityScore);
 
@@ -108,7 +114,6 @@ public sealed class SplitClusterRebalanceStrategy
                         continue;
                     }
 
-                    candidatesEvaluated++;
                     var result = _evaluator.Evaluate(currentState, candidate, context);
 
                     if (!result.IsValid || !result.IsImproving)
@@ -124,9 +129,12 @@ public sealed class SplitClusterRebalanceStrategy
             }
         }
 
-        return new GroupRebalanceSearchOutcome(bestResult, splitClusterCount, candidatesEvaluated);
+        return new GroupRebalanceSearchOutcome(bestResult);
     }
 
+    /// <summary>
+    /// מדרג קבוצות יעד — קודם זו עם הכי הרבה חברי אשכול (שובר שוויון לפי מזהה קבוצה).
+    /// </summary>
     private static IReadOnlyList<GroupId> RankTargetGroups(
         AssignmentState state,
         ClosedFriendGroupProfile profile)
@@ -151,6 +159,7 @@ public sealed class SplitClusterRebalanceStrategy
             .ToList();
     }
 
+    /// <summary>מאחד העברות איסוף והעברות פיצוי לחבילה אחת.</summary>
     private static IReadOnlyList<MoveCandidate> CombineMoves(
         IReadOnlyList<MoveCandidate> gatheringMoves,
         IReadOnlyList<MoveCandidate> compensationMoves)
@@ -161,13 +170,4 @@ public sealed class SplitClusterRebalanceStrategy
         return combined;
     }
 
-    private static CompensationType ResolveCompensationType(int compensationMoveCount)
-    {
-        if (compensationMoveCount == 0)
-        {
-            return CompensationType.Individuals;
-        }
-
-        return CompensationType.Mixed;
-    }
 }

@@ -31,30 +31,34 @@ public static class RuntimeDataBuilder
 
         // שלב 1: אינדקסי העדפות — בסיס לכל שאר הניתוח.
         var preferenceIndex = ParticipantPreferenceIndex.Create(participants);
+        // שלב 2: אינדקסי הדדיות — משולבים בין משתתפים.
         var mutualPreferenceIndex = MutualPreferenceIndex.Create(preferenceIndex, participants);
+        // שלב 3: אינדקסי קבוצות חברים — מזהה אשכולות מפוצלים בין קבוצות.
         var friendClusterIndex = FriendClusterIndex.Create(mutualPreferenceIndex, participants);
-        var dominantParticipantIndex = DominantParticipantIndex.Create(preferenceIndex, participants);
-        var unrequestedParticipantIndex = UnrequestedParticipantIndex.Create(preferenceIndex, participants);
-
+        // שלב 4: פרופילי משתתפים — מזהה משתתפים בקבוצות.
         var participantProfiles = BuildParticipantProfiles(state, preferenceIndex);
+        // שלב 5: מזהי מבודדים — מזהה משתתפים בקבוצות.
         var isolatedParticipantIds = BuildIsolatedParticipantIds(participantProfiles);
+        // שלב 6: מזהי near-miss — מזהה משתתפים בקבוצות.
         var nearMissParticipantIds = BuildNearMissParticipantIds(participantProfiles);
+        // שלב 7: קבוצות חלשות — מזהה קבוצות חלשות.
         var weakGroupIdsByWeakness = BuildWeakGroupIdsByWeakness(participantProfiles);
+        // שלב 8: פרופילי קבוצות — מזהה קבוצות בקבוצות.
         var groupProfiles = BuildGroupProfiles(state);
+        //משתתפים בעלי תרומה נמוכה
         var lowContributionParticipantIdsByGroup = BuildLowContributionParticipantIdsByGroup(
             groupProfiles,
             participantProfiles);
+        // שלב 9: פרופילי אשכולות חברים — מזהה אשכולות חברים.
         var closedFriendGroupProfiles = BuildClosedFriendGroupProfiles(
             state,
             mutualPreferenceIndex,
             friendClusterIndex);
-
+        // שלב 10: בניית snapshot — צילום נתונים.
         return new RuntimeDataSnapshot(
             preferenceIndex,
             mutualPreferenceIndex,
             friendClusterIndex,
-            dominantParticipantIndex,
-            unrequestedParticipantIndex,
             participantProfiles,
             groupProfiles,
             closedFriendGroupProfiles,
@@ -64,6 +68,9 @@ public static class RuntimeDataBuilder
             lowContributionParticipantIdsByGroup);
     }
 
+    /// <summary>
+    /// פרופילי משתתפים — מזהה משתתפים בקבוצות.
+    /// </summary>
     private static Dictionary<ParticipantId, ParticipantRuntimeProfile> BuildParticipantProfiles(
         AssignmentState state,
         ParticipantPreferenceIndex preferenceIndex)
@@ -133,7 +140,7 @@ public static class RuntimeDataBuilder
     }
 
     /// <summary>
-    /// קבוצות חלשות: חולשה = סכום PreferredOutsideCount של חברי הקבוצה; רק חולשה &gt; 0.
+    /// קבוצות חלשות:  PreferredOutsideCount של חברי הקבוצה; רק חולשה 
     /// </summary>
     private static IReadOnlyList<GroupId> BuildWeakGroupIdsByWeakness(
         IReadOnlyDictionary<ParticipantId, ParticipantRuntimeProfile> participantProfiles)
@@ -170,36 +177,40 @@ public static class RuntimeDataBuilder
                 continue;
             }
 
-            var sorted = groupProfile.Participants
+            //מה שבסוף יוצא מהמיון: משתתפים שהם מזהים קטנים יותר בקבוצה ומועדפים בפנים ובחוץ יותר מבודדים 
+            var sorted = groupProfile.Participants // משתתפים בקבוצה
                 .Select(memberId => participantProfiles.TryGetValue(memberId, out var profile) ? profile : null)
-                .Where(profile => profile is not null)
-                .OrderByDescending(profile => profile!.IsIsolated)
-                .ThenBy(profile => profile!.PreferredInsideCount)
-                .ThenByDescending(profile => profile!.PreferredOutsideCount)
-                .ThenBy(profile => profile!.ParticipantId.Value, StringComparer.Ordinal)
-                .Select(profile => profile!.ParticipantId)
+                .Where(profile => profile is not null) 
+                .OrderByDescending(profile => profile!.IsIsolated)// משתתפים שהם מבודדים
+                .ThenBy(profile => profile!.PreferredInsideCount) // כמה מועדפים יש לו בפנים?
+                .ThenByDescending(profile => profile!.PreferredOutsideCount) // כמה משתתפים נמצאים מחוץ לקבוצה? (בסדר יורד)   
+                .ThenBy(profile => profile!.ParticipantId.Value, StringComparer.Ordinal) // משתתפים שהם מזהים קטנים יותר
+                .Select(profile => profile!.ParticipantId) 
                 .ToList();
 
-            result[groupId] = sorted;
+            result[groupId] = sorted; // משתתפים שהם מזהים קטנים יותר בקבוצה
         }
 
         return result;
     }
-
+    /// <summary>
+    /// פרופילי קבוצות — מזהה קבוצות בקבוצות.
+    /// </summary>
     private static Dictionary<GroupId, GroupRuntimeProfile> BuildGroupProfiles(AssignmentState state)
     {
         var profiles = new Dictionary<GroupId, GroupRuntimeProfile>();
 
         foreach (var (groupId, participants) in state.GroupToParticipants)
         {
+            // משתתפים בקבוצה מועתקים לרשימה
             var participantsCopy = participants.ToList();
             profiles[groupId] = new GroupRuntimeProfile(
-                groupId,
-                participantsCopy,
-                participantsCopy.Count);
+                groupId, // מזהה הקבוצה
+                participantsCopy, // משתתפים בקבוצה מועתקים לרשימה
+                participantsCopy.Count); // גודל הקבוצה
         }
 
-        return profiles;
+            return profiles; // פרופילי קבוצות בקבוצות
     }
 
     /// <summary>
@@ -243,7 +254,12 @@ public static class RuntimeDataBuilder
             .OrderBy(profile => profile.ClusterId)
             .ToList();
     }
-
+    /// <summary>
+    /// הפונקציה סופרת כמה קשרים הדדיים יש בין חברי קבוצה.
+    /// </summary>
+    /// <param name="members">רשימת מזהי המשתתפים בקבוצה.</param>
+    /// <param name="mutualPreferenceIndex">אינדקס קשרים הדדיים.</param>
+    /// <returns></returns>
     private static int CountMutualConnections(
         IReadOnlyList<ParticipantId> members,
         MutualPreferenceIndex mutualPreferenceIndex)
@@ -264,6 +280,13 @@ public static class RuntimeDataBuilder
         return connectionCount;
     }
 
+    /// <summary>
+    /// הפונקציה מחשבת צפיפות קשרים בתוך קבוצה.
+    /// מתוך כל הקשרים האפשריים בקבוצה — איזה אחוז באמת קיים?
+    /// </summary>
+    /// <param name="memberCount"></param>
+    /// <param name="mutualConnectionCount"></param>
+    /// <returns></returns>
     private static double ComputeDensityScore(int memberCount, int mutualConnectionCount)
     {
         if (memberCount < 2)

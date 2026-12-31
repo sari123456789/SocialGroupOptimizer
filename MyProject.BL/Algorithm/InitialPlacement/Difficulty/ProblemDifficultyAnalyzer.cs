@@ -8,12 +8,6 @@ namespace MyProject.BL.Algorithm.InitialPlacement.Difficulty;
 /// <remarks>נקרא מ- <see cref="InitialPlacementOrchestrator.Run"/> לפני בחירת אסטרטגיה.</remarks>
 public static class ProblemDifficultyAnalyzer
 {
-    /// <summary>
-    /// סף ל-Slack: מתחת לערך זה הפרופיל נחשב קשיח.
-    /// </summary>
-    private const double RigiditySlackThreshold = 0.05;//מרווח קיבולת קטן מ5%
-
-    private const double LargeIslandFraction = 0.5;//רכיב קשיר בגרף הקונפליקטים גדול מחצי מגודל הגרף
     private const double MaxDensityForNormalization = 2.0;//משמעות הערך: צפיפות של 2 אילוצים למשתתף נחשבת גבוהה מאוד, ומעליה לא מגדילה את הציון.
     private const double DensityWeight = 0.4;//צפיפות אילוצים. 0.4 = 40% מהציון הסופי.
     private const double RigidityWeight = 0.3;//קשיחות קיבולת. 0.3 = 30% מהציון הסופי.
@@ -58,20 +52,15 @@ public static class ProblemDifficultyAnalyzer
             : 0.0;
 
         var capacitySlack = ComputeCapacitySlack(input, n);//חישוב מרווח קיבולת
-        var isRigid = capacitySlack < RigiditySlackThreshold;//אם מרווח הקיבולת קטן מ-5% => קשיח
 
         var largestIslandSize = ComputeLargestIsland(conflictGraph);//גודל הרכיב הקשיר הגדול ביותר בגרף הקונפליקטים
         var totalNodes = conflictGraph.Adjacency.Count;//מספר הצמתים בגרף הקונפליקטים
-        // "אי גדול" מוגדר כרכיב שגדול מחצי מהגרף.
-        var hasLargeIsland = totalNodes > 0 && largestIslandSize > totalNodes * LargeIslandFraction;//TRUE/FALRE
         var difficultyScore = ComputeDifficultyScore(constraintDensity, capacitySlack, largestIslandSize, totalNodes);
 
         return new ProblemDifficultyProfile(
             constraintDensity,
             capacitySlack,
-            isRigid,
             largestIslandSize,
-            hasLargeIsland,
             difficultyScore);
     }
 

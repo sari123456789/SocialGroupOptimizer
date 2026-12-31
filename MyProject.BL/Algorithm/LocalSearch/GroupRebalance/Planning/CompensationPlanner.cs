@@ -7,13 +7,30 @@ using MyProject.Core.Domain.ValueObjects;
 namespace MyProject.BL.Algorithm.LocalSearch.GroupRebalance.Planning;
 
 /// <summary>
-/// בונה חבילות פיצוי: מעביר משתתפים מקבוצת היעד לקבוצות שאיבדו חברים באיסוף האשכול.
-/// שומר על גודל קבוצות — לכל יוצא יש יעד מתאים.
+/// שלב פיצוי — מעביר משתתפים מקבוצת היעד לקבוצות שאיבדו חברים באיסוף האשכול.
 /// </summary>
+/// <remarks>
+/// <para><b>למה צריך פיצוי?</b> איסוף האשכול מגדיל את קבוצת היעד ומקטין קבוצות אחרות.
+/// בלי פיצוי — אילוצי גודל קבוצה עלולים להישבר.</para>
+/// <para><b>רעיון:</b> לכל קבוצה שאיבדה N משתתפים באיסוף, מוציאים N "תורמים" מקבוצת היעד
+/// (שאינם חלק מהאשכול) ומעבירים אותם לקבוצות האלה.</para>
+/// <para><b>פלט:</b> עד <see cref="DefaultMaxPackages"/> חבילות פיצוי שונות (סדרי בחירת תורמים)
+/// — האסטרטגיה מעריכה כל אחת ובוחרת את הטובה ביותר.</para>
+/// </remarks>
 public static class CompensationPlanner
 {
     private const int DefaultMaxPackages = 4;
 
+    /// <summary>
+    /// בונה חבילות פיצוי אפשריות — כל חבילה היא רשימת העברות מקבוצת היעד לקבוצות שאיבדו.
+    /// </summary>
+    /// <param name="state">מצב החלוקה הנוכחי.</param>
+    /// <param name="targetGroupId">קבוצת היעד של איסוף האשכול (תורמת את הפיצוי).</param>
+    /// <param name="anchorClusterMembers">חברי האשכול — לא יוצאים כתורמים.</param>
+    /// <param name="gatheringDeltas">שינויי גודל מאיסוף — מי איבד כמה.</param>
+    /// <param name="lowContributionByGroup">משתתפים עם תרומה נמוכה — מועדפים כתורמים.</param>
+    /// <param name="mandatoryUnits">יחידות חובה — לא מפצלים MustLink.</param>
+    /// <param name="maxPackages">מקסימום סדרי בחירה שונים לנסות.</param>
     public static IReadOnlyList<IReadOnlyList<MoveCandidate>> BuildCompensationPackages(
         AssignmentState state,
         GroupId targetGroupId,
@@ -39,7 +56,7 @@ public static class CompensationPlanner
         }
 
         var anchorSet = anchorClusterMembers.ToHashSet();
-        // קבוצות שאיבדו משתתפים באיסוף — צריכות לקבל פיצוי מאותו מספר.
+        // קבוצות שאיבדו משתתפים באיסוף — צריכות לקבל בחזרה אותו מספר.
         var recipientNeeds = gatheringDeltas
             .Where(delta => delta.Delta < 0 && !delta.GroupId.Equals(targetGroupId))
             .OrderBy(delta => delta.GroupId.Value)
@@ -48,19 +65,21 @@ public static class CompensationPlanner
 
         if (recipientNeeds.Count == 0)
         {
+            // אף קבוצה לא איבדה — אין צורך בפיצוי (רק איסוף).
             return Array.Empty<IReadOnlyList<MoveCandidate>>();
         }
 
         var totalNeeded = recipientNeeds.Sum(need => need.Count);
-        // תורמים אפשריים: חברי קבוצת היעד שאינם חלק מהאשכול ולא יפצלו יחידת חובה.
+        // תורמים: חברי קבוצת היעד שאינם באשכול ולא יפצלו יחידת חובה.
         var availableDonors = GetAvailableDonors(state, targetGroupId, anchorSet, mandatoryUnits);
 
         if (availableDonors.Count < totalNeeded)
         {
+            // אין מספיק תורמים — חבילת איסוף+פיצוי בלתי אפשרית.
             return Array.Empty<IReadOnlyList<MoveCandidate>>();
         }
 
-        // מנסים כמה סדרי בחירה של תורמים — מעדיפים תחילה משתתפים עם תרומה חברתית נמוכה.
+        // מנסים כמה סדרי בחירה של תורמים — מעדיפים תחילה תרומה חברתית נמוכה.
         var donorOrderings = BuildDonorOrderings(availableDonors, targetGroupId, lowContributionByGroup, maxPackages);
         var packages = new List<IReadOnlyList<MoveCandidate>>();
 
@@ -76,6 +95,9 @@ public static class CompensationPlanner
         return packages;
     }
 
+    /// <summary>
+    /// מחזיר משתתפים בקבוצת היעד שמותר להוציא כתורמי פיצוי.
+    /// </summary>
     private static List<ParticipantId> GetAvailableDonors(
         AssignmentState state,
         GroupId targetGroupId,
@@ -108,6 +130,9 @@ public static class CompensationPlanner
         return donors;
     }
 
+    /// <summary>
+    /// true אם הוצאת המשתתף תשאיר חברי יחידת חובה מאותו סוג בקבוצות שונות.
+    /// </summary>
     private static bool WouldSplitMandatoryUnit(ParticipantId participantId, MandatoryUnitMap? mandatoryUnits)
     {
         if (mandatoryUnits is null)
@@ -123,6 +148,9 @@ public static class CompensationPlanner
         return mandatoryUnits.Units.TryGetValue(unitId, out var members) && members.Count > 1;
     }
 
+    /// <summary>
+    /// יוצר עד maxPackages סדרי בחירה שונים של תורמים — לגיוון מועמדים.
+    /// </summary>
     private static List<List<ParticipantId>> BuildDonorOrderings(
         IReadOnlyList<ParticipantId> availableDonors,
         GroupId targetGroupId,
@@ -150,6 +178,9 @@ public static class CompensationPlanner
         return orderings.Take(maxPackages).ToList();
     }
 
+    /// <summary>
+    /// ממיין תורמים — קודם מי שתרומתם החברתית לקבוצה הנמוכה ביותר.
+    /// </summary>
     private static IEnumerable<ParticipantId> OrderByLowContributionFirst(
         IReadOnlyList<ParticipantId> availableDonors,
         GroupId targetGroupId,
@@ -172,6 +203,9 @@ public static class CompensationPlanner
             .ThenBy(id => id.Value, StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// מקצה תורמים לפי הסדר — כל קבוצה שאיבדה מקבלת בדיוק את מספר התורמים שחסר לה.
+    /// </summary>
     private static List<MoveCandidate> BuildPackageFromOrdering(
         IReadOnlyList<ParticipantId> donorOrdering,
         GroupId targetGroupId,

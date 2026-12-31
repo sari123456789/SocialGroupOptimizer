@@ -6,8 +6,6 @@ namespace MyProject.BL.Transparency;
 /// <summary>
 /// הערכת חלופה — מה היה קורה אילו המשתתף היה עובר לקבוצה זו.
 /// </summary>
-/// <remarks>
-/// </remarks>
 public sealed class AlternativeGroupEvaluation
 {
     /// <summary>

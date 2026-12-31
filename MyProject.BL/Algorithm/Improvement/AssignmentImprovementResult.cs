@@ -15,8 +15,7 @@ public sealed class AssignmentImprovementResult
         bool hadImprovement,
         LocalSearchResult? searchResult,
         Score? initialScore,
-        Score? finalScore,
-        GroupRebalanceDiagnostics? groupRebalanceDiagnostics = null)
+        Score? finalScore)
     {
         Assignment = assignment ?? throw new ArgumentNullException(nameof(assignment));
         LocalSearchRan = localSearchRan;
@@ -24,7 +23,6 @@ public sealed class AssignmentImprovementResult
         SearchResult = searchResult;
         InitialScore = initialScore;
         FinalScore = finalScore;
-        GroupRebalanceDiagnostics = groupRebalanceDiagnostics;
     }
 
     /// <summary>חלוקה סופית — משופרת או מקורית.</summary>
@@ -44,9 +42,6 @@ public sealed class AssignmentImprovementResult
 
     /// <summary>ציון אחרי Local Search — null אם דולג.</summary>
     public Score? FinalScore { get; }
-
-    /// <summary>אבחון GroupRebalance fallback — null אם Local Search כובה.</summary>
-    public GroupRebalanceDiagnostics? GroupRebalanceDiagnostics { get; }
 
     /// <summary>חיפוש מקומי לא רץ — מחזיר חלוקה מקורית.</summary>
     public static AssignmentImprovementResult Skipped(Assignment assignment, Score initialScore)
@@ -88,8 +83,7 @@ public sealed class AssignmentImprovementResult
     public static AssignmentImprovementResult Improved(
         Assignment assignment,
         LocalSearchResult searchResult,
-        Score overallInitialScore,
-        GroupRebalanceDiagnostics? groupRebalanceDiagnostics = null)
+        Score overallInitialScore)
     {
         if (assignment is null)
         {
@@ -107,7 +101,6 @@ public sealed class AssignmentImprovementResult
             hadImprovement: searchResult.FinalScore.Value > overallInitialScore.Value,
             searchResult,
             overallInitialScore,
-            searchResult.FinalScore,
-            groupRebalanceDiagnostics);
+            searchResult.FinalScore);
     }
 }

@@ -27,7 +27,7 @@ public sealed class CpSatPlacementSolver
         var groups = request.Groups;
         var totalParticipants = units.Sum(unit => unit.ParticipantIds.Count);
 
-        // ── שלב 1: משתני החלטה ──────────────────────────────────────────────
+        // ── שלב 1: משתני החלטה 
         // לכל זוג (יחידה, קבוצה) יוצרים משתנה בוליאני.
         // אם x[u,g]=1 → יחידה u שובצה לקבוצה g.
         var x = new Dictionary<(int UnitId, int GroupId), BoolVar>();
@@ -216,7 +216,8 @@ public sealed class CpSatPlacementSolver
         int totalParticipants)
     {
         var levels = constraint.AllowedLevels ?? new List<string>();
-        var maxDeviation = constraint.MaxScaledDeviation ?? 0L;
+        var maxDeviation = constraint.MaxScaledDeviation
+            ?? throw new InvalidOperationException("Proportional balance constraint is missing MaxScaledDeviation.");
         if (levels.Count == 0 || totalParticipants == 0)
         {
             return;

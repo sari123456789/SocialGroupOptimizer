@@ -86,11 +86,6 @@ public static class ParticipantMapper
             }
         }
 
-        if (classifications.Count == 0)
-        {
-            throw new InvalidOperationException("Participant must have at least one mapped classification.");
-        }
-
         var prefsForParticipant = socialPreferences
             .Where(p => p.AssignmentId == assignmentDbId)
             .Where(p => context.GetDbParticipantId(p.FromParticipantAssignmentId) == dbParticipantId)

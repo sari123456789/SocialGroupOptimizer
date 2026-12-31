@@ -9,15 +9,17 @@ namespace MyProject.BL.Algorithm.LocalSearch.RuntimeData;
 /// <remarks>
 /// <para>תפקיד: ארבעה מבני lookup — מי העדיף את מי, HashSet ל-O(1), מי העדיף אותי, דירוג (Rank) לכל זוג.</para>
 /// <para>נקרא מ-: <see cref="RuntimeDataBuilder"/>,
-/// <see cref="MutualPreferenceIndex.Create"/>,
-/// <see cref="DominantParticipantIndex.Create"/>,
-/// <see cref="UnrequestedParticipantIndex.Create"/>.</para>
+/// <see cref="MutualPreferenceIndex.Create"/>.</para>
 /// </remarks>
 public sealed class ParticipantPreferenceIndex
 {
+    //מילון לשמירת רשימת העדפות ממוינת לפי Rank לכל משתתף (המשתתף הוא המפתח והערך הוא הרשימה הממוינת)
     private readonly Dictionary<ParticipantId, IReadOnlyList<Preference>> _preferencesByParticipant;
+    //מילון לשמירת מזהי משתתפים שהמשתתף העדיף
     private readonly Dictionary<ParticipantId, HashSet<ParticipantId>> _preferredParticipantIdsByParticipant;
+    //מילון לשמירת רשימת משתתפים שהעדיפו אותו
     private readonly Dictionary<ParticipantId, List<ParticipantId>> _participantsWhoPrefer;
+    //מילון לשמירת דירוג (Rank) של העדפה בין זוג משתתפים (מי העדיף את מי ובאיזה סדר)
     private readonly Dictionary<ParticipantId, Dictionary<ParticipantId, int>> _rankByParticipantPair;
 
     private ParticipantPreferenceIndex(
@@ -48,40 +50,44 @@ public sealed class ParticipantPreferenceIndex
         }
 
         // מילונים לחיפוש O(1) במהלך Local Search (אלפי קריאות).
-        var preferencesByParticipant = new Dictionary<ParticipantId, IReadOnlyList<Preference>>();// משתתף רשימת העדפות ממוינת לפי Rank
+        var preferencesByParticipant = new Dictionary<ParticipantId, IReadOnlyList<Preference>>();//  רשימת העדפות ממוינת לפי Rank
         var preferredParticipantIdsByParticipant = new Dictionary<ParticipantId, HashSet<ParticipantId>>();//מילון לשמירת מזהי משתתפים שהמשתתף העדיף (לבדיקה מהירה אם משתתף מסוים נמצא ברשימת ההעדפות)
         var participantsWhoPrefer = new Dictionary<ParticipantId, List<ParticipantId>>();// משתתף רשימת משתתפים שהעדיפו אותו (כיוון הפוך)
         var rankByParticipantPair = new Dictionary<ParticipantId, Dictionary<ParticipantId, int>>();//מילון לשמירת דירוג (Rank) של העדפה בין זוג משתתפים (מי העדיף את מי ובאיזה סדר)
-
+        // משתתפים ברשימה מועתקים לרשימה
         foreach (var participant in participants)
         {
-            // OrderBy Rank — 1 = העדפה ראשונה, 2 = שנייה...
+            // מתקבלת רשימת העדפות ממוינת לפי Rank לכל משתתף
             var sortedPreferences = participant.Preferences
                 .OrderBy(preference => preference.Rank)
                 .ToList();
+            //מכניסים את הרשימה למילון שהמשתתף הוא המפתח והערך הוא הרשימה הממוינת
+            preferencesByParticipant[participant.Id] = sortedPreferences; 
 
-            preferencesByParticipant[participant.Id] = sortedPreferences;
-
-            // ToHashSet — מאפשר Contains מהיר ב-IsPreferredBy.
+            // משתתפים שהעדיף אותו מועתקים לרשימה
             var preferredIds = sortedPreferences
                 .Select(preference => preference.PreferredParticipantId)
                 .ToHashSet();
 
+            //מכניסים את הרשימה למילון שהמשתתף הוא המפתח והערך הוא הרשימה של המשתתפים שהמשתתף הנוכחי העדיף
             preferredParticipantIdsByParticipant[participant.Id] = preferredIds;
 
+            //מילון לשמירת דירוגים עבור המשתתף הנוכחי בלולאה והמועדף שלו בסדר של העדפה
             var ranks = new Dictionary<ParticipantId, int>(sortedPreferences.Count);
             foreach (var preference in sortedPreferences)
             {
+                //מכניסים את הדירוג למילון שהמשתתף הוא המפתח והערך הוא הדירוג (Rank) של העדפה בין זוג משתתפים (מי העדיף את מי ובאיזה סדר)
                 ranks[preference.PreferredParticipantId] = preference.Rank;
 
-                // participantsWhoPrefer — "מי ביקש אותי" (כיוון הפוך).
+                //מכניסים את ההעדפה למילון שהמשתתף שהעדיף אותו הוא המפתח והערך הוא הדירוג (Rank) של העדפה בין זוג משתתפים (מי העדיף את מי ובאיזה סדר)
+                //אם המשתתף שהעדיף אותו לא קיים במילון, מוציאים רשימה ריקה ומכניסים אותה למילון
                 if (!participantsWhoPrefer.TryGetValue(preference.PreferredParticipantId, out var preferrers))
                 {
-                    preferrers = new List<ParticipantId>();
-                    participantsWhoPrefer[preference.PreferredParticipantId] = preferrers;
+                    preferrers = new List<ParticipantId>();//רשימה ריקה
+                    participantsWhoPrefer[preference.PreferredParticipantId] = preferrers; //מכניסים את המשתתף שהעדיף אותו למילון שהמשתתף הוא המפתח והערך הוא הרשימה של המשתתפים שהעדיף אותו
                 }
-
-                preferrers.Add(participant.Id);
+                //מכניסים את המשתתף הנוכחי לרשימה של המשתתפים שהעדיף אותו
+                preferrers.Add(participant.Id); 
             }
 
             rankByParticipantPair[participant.Id] = ranks;
@@ -105,23 +111,21 @@ public sealed class ParticipantPreferenceIndex
     /// </remarks>
     public IReadOnlyList<Preference> GetPreferredByParticipant(ParticipantId participantId)
     {
+        //מחזיר את הרשימת העדפות ממוינת לפי Rank של המשתתף הנוכחי
         if (_preferencesByParticipant.TryGetValue(participantId, out var preferences))
         {
             return preferences;
         }
 
+        //אם אין העדפות, מחזיר רשימה ריקה
         return Array.Empty<Preference>();
     }
 
     /// <summary>
-    /// מחזיר את רשימת המשתתפים שהעדיפו את participantId (כיוון הפוך).
+    /// מחזיר את רשימת המשתתפים שהעדיפו את participantId (כיוון הפוך - משתתף רשימת משתתפים שהעדיפו אותו).
     /// </summary>
     /// <param name="participantId">מזהה המשתתף המבוקש.</param>
     /// <returns>רשימת מזהי משתתפים; ריקה אם אף אחד לא העדיף.</returns>
-    /// <remarks>
-    /// <para>נקרא מ-: <see cref="DominantParticipantIndex.Create"/>,
-    /// <see cref="UnrequestedParticipantIndex.Create"/>.</para>
-    /// </remarks>
     public IReadOnlyList<ParticipantId> GetParticipantsWhoPrefer(ParticipantId participantId)
     {
         if (_participantsWhoPrefer.TryGetValue(participantId, out var preferrers))

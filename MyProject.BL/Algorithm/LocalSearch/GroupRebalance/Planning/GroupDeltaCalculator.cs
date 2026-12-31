@@ -5,10 +5,18 @@ using MyProject.Core.Domain.ValueObjects;
 namespace MyProject.BL.Algorithm.LocalSearch.GroupRebalance.Planning;
 
 /// <summary>
-/// מחשב לכל קבוצה את השינוי הנטו במספר המשתתפים מרצף העברות.
+/// מחשב לכל קבוצה את השינוי הנטו במספר המשתתפים מרצף העברות איסוף.
 /// </summary>
+/// <remarks>
+/// <para>דוגמה: העברת 2 אנשים מקבוצה א׳ לקבוצה ב׳ → א׳: Delta=-2, ב׳: Delta=+2.</para>
+/// <para>קבוצות עם Delta=0 אחרי סיכום — לא מוחזרות.</para>
+/// <para>מצפה רק ל-<see cref="MoveType.Transfer"/> — לא Swap.</para>
+/// </remarks>
 public static class GroupDeltaCalculator
 {
+    /// <summary>
+    /// מסכם את השינוי הנטו לכל קבוצה מרשימת העברות.
+    /// </summary>
     public static IReadOnlyList<GroupDelta> Calculate(IReadOnlyList<MoveCandidate> transferMoves)
     {
         if (transferMoves is null)

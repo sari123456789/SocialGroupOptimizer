@@ -15,7 +15,7 @@ public sealed class Participant
     /// מאתחל מופע חדש של המחלקה <see cref="Participant"/>.
     /// </summary>
     /// <param name="id">מזהה המשתתף.</param>
-    /// <param name="classifications">מיפוי מימד סיווג לרמת ערך (לפחות מימד אחד).</param>
+    /// <param name="classifications">מיפוי מימד סיווג לרמת ערך. יכול להיות ריק אם אין אילוצי סיווג.</param>
     /// <param name="preferences">רשימת העדפות מדורגות של המשתתף.</param>
     public Participant(
         ParticipantId id,
@@ -30,11 +30,6 @@ public sealed class Participant
         if (preferences is null)
         {
             throw new ArgumentNullException(nameof(preferences));
-        }
-
-        if (classifications.Count == 0)
-        {
-            throw new ArgumentException("Participant must have at least one classification dimension.", nameof(classifications));
         }
 
         // מימד סיווג אחד לכל ציר — למשל "מגדר" לא יכול להופיע פעמיים.
@@ -84,6 +79,7 @@ public sealed class Participant
 
     /// <summary>
     /// סיווגי המשתתף: מפתח = מימד (למשל "רמה"), ערך = רמה בתוך המימד (למשל "מתחיל").
+    /// המילון יכול להיות ריק; אילוצי סיווג ידרשו מימד ספציפי רק כשמוגדר אילוץ עליו.
     /// </summary>
     /// <remarks>נבנה מ־Data דרך <c>ParticipantMapper</c> לפי שורות <c>ParticipantClassification</c> של אותה ריצת שיבוץ.</remarks>
     public IReadOnlyDictionary<ClassificationDimensionCode, ClassificationLevelCode> Classifications { get; }

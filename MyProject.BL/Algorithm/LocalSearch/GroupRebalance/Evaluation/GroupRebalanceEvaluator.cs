@@ -8,8 +8,13 @@ using MyProject.BL.Logic.Scoring;
 namespace MyProject.BL.Algorithm.LocalSearch.GroupRebalance.Evaluation;
 
 /// <summary>
-/// מעריך הצעת איזון אחת — מיישם את כל ההעברות על שיבוט, מאמת ומנקד את המצב הסופי בלבד.
+/// מעריך הצעת איזון אחת — מיישם חבילת העברות על שיבוט, מאמת ומנקד.
 /// </summary>
+/// <remarks>
+/// <para><b>חשוב:</b> לא מבצע מהלכים על <paramref name="currentState"/> המקורי — רק על clone.</para>
+/// <para><b>זרימה:</b> שיבוט → יישום כל ה-Transfer ברצף → אימות → ניקוד → Accepted/Rejected.</para>
+/// <para>שונה מחיפוש מקומי: כאן מעריכים <b>חבילה שלמה</b> שלמה, לא מהלך בודד.</para>
+/// </remarks>
 public sealed class GroupRebalanceEvaluator
 {
     private readonly IAssignmentValidator _validator;
@@ -21,6 +26,9 @@ public sealed class GroupRebalanceEvaluator
         _scorer = scorer ?? throw new ArgumentNullException(nameof(scorer));
     }
 
+    /// <summary>
+    /// מעריך מועמד איזון בודד — מחזיר תוצאה עם חוקיות, ציון ומצב מתקבל.
+    /// </summary>
     public GroupRebalanceResult Evaluate(
         AssignmentState currentState,
         GroupRebalanceCandidate candidate,
@@ -56,9 +64,12 @@ public sealed class GroupRebalanceEvaluator
             context.Participants,
             context.ScoringWeights);
 
-        return GroupRebalanceResult.Accepted(candidate, scoreBefore, scoreAfter, resultingState);
+        return GroupRebalanceResult.Accepted(candidate, scoreBefore, scoreAfter);
     }
 
+    /// <summary>
+    /// משכפל מצב ומחיל כל העברה בתור — סדר ההעברות קובע את המצב הביניים.
+    /// </summary>
     private static AssignmentState ApplyAllTransfers(
         AssignmentState currentState,
         IReadOnlyList<MoveCandidate> transferMoves)

@@ -7,21 +7,13 @@ namespace MyProject.BL.Algorithm.InitialPlacement;
 /// תפקיד המחלקה: בדיקת היתכנות מוקדמת לפני בניית חלוקה.
 /// המחלקה משתתפת בשלב הראשון של השיבוץ הראשוני — מסננת קלטים בלתי-פתירים.
 /// </summary>
-/// <remarks>
-/// תפקיד הרכיב הוא מסנן מוקדם בלבד — לא מחלק משתתפים ולא מחשב ציון.
-/// </remarks>
 public sealed class FeasibilityPreChecker
 {
     /// <summary>
     /// בודק האם קיימת סתירה מוקדמת שמונעת בניית הצבה ראשונית.
     /// </summary>
-    /// <remarks>
-    /// תוצאה חיובית לא אומרת שיש חלוקה תקינה.
-    /// היא רק אומרת שלא נמצאה סתירה ברורה בשלב המוקדם.
-    /// </remarks>
     /// <param name="input">קלט ההצבה הראשונית.</param>
     /// <returns>תוצאת בדיקת ההיתכנות.</returns>
-    /// <exception cref="ArgumentNullException">נזרק כאשר הקלט הוא null.</exception>
     public FeasibilityPreCheckResult Check(InitialPlacementInput input)
     {
         if (input is null)
@@ -29,21 +21,17 @@ public sealed class FeasibilityPreChecker
             throw new ArgumentNullException(nameof(input));
         }
 
-        // אוסף שגיאות מרכזי לכל שלבי ההיתכנות.
         var errors = new List<string>();
 
         // שלב א: בדיקות בסיסיות על מבנה הקלט.
         ValidateInputShape(input, errors);
         if (errors.Count > 0)
         {
-            // אם מבנה הקלט כבר שבור, אין טעם לרוץ לבדיקות מתקדמות.
             return FeasibilityPreCheckResult.Infeasible(errors);
         }
 
         // שלב ב: הפרדת האילוצים לפי סוג, כדי לבדוק כל נושא בנפרד.
-        // OfType<T> מסנן את הרשימה לאיברים מטיפוס מסוים בלבד.
          var groupCountConstraint = input.Constraints.OfType<GroupCountConstraint>().FirstOrDefault();
-        // ToList מממש את השאילתה לרשימה ממשית בזיכרון.
         var groupSizeConstraints = input.Constraints.OfType<GroupSizeConstraint>().ToList();
         var mandatoryPairs = input.Constraints.OfType<MandatoryPairConstraint>().ToList();
         var forbiddenPairs = input.Constraints.OfType<ForbiddenPairConstraint>().ToList();
@@ -53,7 +41,6 @@ public sealed class FeasibilityPreChecker
         CheckDirectPairContradictions(mandatoryPairs, forbiddenPairs, errors);// בודק אם אותו זוג מופיע גם כחובה וגם כאסור.
         CheckPairParticipantsExist(mandatoryPairs, forbiddenPairs, input.Participants, errors);// בודק שהמשתתפים שמופיעים באילוצי זוגות קיימים בקלט המשתתפים.
 
-        // אם אילוץ מפנה למשתתף שלא קיים, עוצרים לפני בניית יחידות חובה.
         if (errors.Count > 0)
         {
             return FeasibilityPreCheckResult.Infeasible(errors);

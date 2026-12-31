@@ -48,7 +48,7 @@ public sealed class GroupRuntimeProfile
     /// רשימת משתתפי הקבוצה (read-only).
     /// </summary>
     /// <remarks>
-    /// <para>נקרא מ-: MoveGenerator עתידי — לבחירת זוגות swap.</para>
+    /// <para>נקרא מ-: MoveGenerator  — לבחירת זוגות swap.</para>
     /// </remarks>
     public IReadOnlyList<ParticipantId> Participants { get; }
 

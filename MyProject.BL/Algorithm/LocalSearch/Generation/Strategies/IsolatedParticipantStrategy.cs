@@ -44,18 +44,25 @@ public sealed class IsolatedParticipantStrategy : IMoveCandidateStrategy
             {
                 continue;
             }
-
+            // מוסיף הצעות החלפה עבור משתתף מבודד
             AddProposalsForIsolated(isolated, snapshot, proposals);
         }
 
         return proposals;
     }
 
+    /// <summary>
+    /// מוסיף הצעות החלפה עבור משתתף מבודד
+    /// </summary>
+    /// <param name="isolated">משתתף מבודד</param>
+    /// <param name="snapshot">נתוני הריצה</param>
+    /// <param name="proposals">רשימת הצעות החלפה</param>
     private static void AddProposalsForIsolated(
         ParticipantRuntimeProfile isolated,
         RuntimeDataSnapshot snapshot,
         List<CandidateProposal> proposals)
     {
+        // מזהה את המועדפים של המשתתף המבודד
         var preferredIds = snapshot.PreferenceIndex
             .GetPreferredByParticipant(isolated.ParticipantId)
             .Select(preference => preference.PreferredParticipantId)
@@ -65,9 +72,9 @@ public sealed class IsolatedParticipantStrategy : IMoveCandidateStrategy
         {
             return;
         }
-
+        // סופר את מספר המועדפים בכל קבוצה
         var preferredCountByTargetGroup = CountPreferredByTargetGroup(isolated, preferredIds, snapshot);
-
+        // עבור כל קבוצה עם מועדפים, בוחר משתתף להחלפה ומוסיף הצעת החלפה
         foreach (var (targetGroupId, preferredCount) in preferredCountByTargetGroup)
         {
             var swapPartner = SelectSwapPartner(targetGroupId, preferredIds, snapshot);
@@ -88,7 +95,13 @@ public sealed class IsolatedParticipantStrategy : IMoveCandidateStrategy
             proposals.Add(new CandidateProposal(move, CandidateSource.IsolatedParticipant, reason, priority));
         }
     }
-
+    /// <summary>
+    /// מציאת מספר המועדפים בכל קבוצה
+    /// </summary>
+    /// <param name="isolated">משתתף מבודד</param>
+    /// <param name="preferredIds">מועדפים של המשתתף</param>
+    /// <param name="snapshot">נתוני הריצה</param>
+    /// <returns>מספר המועדפים בכל קבוצה</returns>
     private static Dictionary<GroupId, int> CountPreferredByTargetGroup(
         ParticipantRuntimeProfile isolated,
         HashSet<ParticipantId> preferredIds,
@@ -116,7 +129,13 @@ public sealed class IsolatedParticipantStrategy : IMoveCandidateStrategy
 
         return counts;
     }
-
+    /// <summary>
+    /// בחירת משתתף מועדף להחלפה
+    /// </summary>
+    /// <param name="targetGroupId">קבוצה שאנחנו רוצים להחליף משתתף בה</param>
+    /// <param name="preferredIds">מועדפים של המשתתף</param>
+    /// <param name="snapshot">נתוני הריצה</param>
+    /// <returns>משתתף מועדף להחלפה</returns>
     private static ParticipantId? SelectSwapPartner(
         GroupId targetGroupId,
         HashSet<ParticipantId> preferredIds,
@@ -136,7 +155,7 @@ public sealed class IsolatedParticipantStrategy : IMoveCandidateStrategy
             {
                 continue;
             }
-
+            //כמות המועדפים בפנים של המשתתף הנבדק בקבוצת היעד.
             var insideCount = snapshot.ParticipantProfiles.TryGetValue(memberId, out var memberProfile)
                 ? memberProfile.PreferredInsideCount
                 : 0;

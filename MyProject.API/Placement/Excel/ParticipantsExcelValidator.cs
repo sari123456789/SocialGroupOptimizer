@@ -1,4 +1,3 @@
-// מגדירים את המרחב של אימות אקסל משתתפים
 namespace MyProject.API.Placement.Excel;
 
 // בודק את תוצאת הפרסור ומוודא שהנתונים תקינים
@@ -24,8 +23,7 @@ public sealed class ParticipantsExcelValidator
         // מעתיקים שגיאות שכבר היו בפרסור
         if (parseResult.Errors.Count > 0)
         {
-            // מוסיפים את כל השגיאות הקיימות
-            errors.AddRange(parseResult.Errors);
+             errors.AddRange(parseResult.Errors);
         }
 
         // אם הפרסור נכשל מחזירים כישלון מיד
@@ -305,8 +303,7 @@ public sealed class ParticipantsExcelValidator
 
                 // בודקים אם אותו זוג מופיע גם באסור
                 if (forbiddenPairs.ContainsKey(pairKey))
-                {
-                    // מוסיפים שגיאה על סתירה בין חובה לאסור
+                { 
                     errors.Add(
                         $"שורה {row.RowNumber}: אותו זוג מופיע גם ב-MandatoryWith וגם ב-ForbiddenWith.");
                 }
@@ -318,8 +315,7 @@ public sealed class ParticipantsExcelValidator
                 // מנסים לנרמל את מזהה הצד השני
                 if (!TryNormalizeParticipantId(otherParticipantId, out var normalizedOtherId))
                 {
-                    // מדלגים על מזהה לא תקין
-                    continue;
+                     continue;
                 }
 
                 // יוצרים מפתח ייחודי לזוג
@@ -327,20 +323,16 @@ public sealed class ParticipantsExcelValidator
                 // בודקים אם הזוג כבר הוגדר בשורה אחרת
                 if (forbiddenPairs.TryGetValue(pairKey, out var existingRowNumber))
                 {
-                    // מוסיפים שגיאה על זוג אסור כפול
-                    errors.Add(
+                     errors.Add(
                         $"שורה {row.RowNumber}: זוג ForbiddenWith כפול (כבר הוגדר בשורה {existingRowNumber}).");
                 }
                 else
                 {
-                    // שומרים את הזוג עם מספר השורה
-                    forbiddenPairs[pairKey] = row.RowNumber;
+                     forbiddenPairs[pairKey] = row.RowNumber;
                 }
 
-                // בודקים אם אותו זוג מופיע גם בחובה
-                if (mandatoryPairs.ContainsKey(pairKey))
+                 if (mandatoryPairs.ContainsKey(pairKey))
                 {
-                    // מוסיפים שגיאה על סתירה בין חובה לאסור
                     errors.Add(
                         $"שורה {row.RowNumber}: אותו זוג מופיע גם ב-MandatoryWith וגם ב-ForbiddenWith.");
                 }
@@ -356,24 +348,18 @@ public sealed class ParticipantsExcelValidator
         int maxGroupSize,
         List<string> errors)
     {
-        // מחשבים את הקיבולת המינימלית הכוללת
         var minCapacity = groupCount * minGroupSize;
-        // מחשבים את הקיבולת המקסימלית הכוללת
-        var maxCapacity = groupCount * maxGroupSize;
+         var maxCapacity = groupCount * maxGroupSize;
 
-        // בודקים שיש יותר מדי משתתפים לקיבולת
-        if (participantCount > maxCapacity)
+         if (participantCount > maxCapacity)
         {
-            // מוסיפים שגיאה על חוסר מקומות
-            errors.Add(
+             errors.Add(
                 $"אין מספיק קיבולת לכל המשתתפים: {participantCount} משתתפים, מקסימום {maxCapacity} מקומות ({groupCount} קבוצות × {maxGroupSize}).");
         }
 
-        // בודקים שיש פחות מדי משתתפים לקיבולת המינימלית
-        if (participantCount < minCapacity)
+         if (participantCount < minCapacity)
         {
-            // מוסיפים שגיאה על יותר מדי מקומות מינימום
-            errors.Add(
+             errors.Add(
                 $"יותר מדי מקומות מינימום ביחס למספר המשתתפים: {participantCount} משתתפים, נדרשים לפחות {minCapacity} מקומות ({groupCount} קבוצות × {minGroupSize}).");
         }
     }
@@ -381,10 +367,8 @@ public sealed class ParticipantsExcelValidator
     // בודק אם מזהה משתתף מוכר ברשימה התקינה
     private static bool IsKnownParticipant(string participantId, IReadOnlySet<string> validParticipantIds)
     {
-        // בודקים התאמה ישירה למזהה
         if (validParticipantIds.Contains(participantId))
         {
-            // המזהה מוכר
             return true;
         }
 
@@ -406,17 +390,13 @@ public sealed class ParticipantsExcelValidator
     // מנסה לנרמל מזהה משתתף לתבנית של תשע ספרות
     private static bool TryNormalizeParticipantId(string raw, out string normalized)
     {
-        // מתחילים עם מחרוזת ריקה
-        normalized = string.Empty;
+         normalized = string.Empty;
 
-        // בודקים שהקלט לא ריק
         if (string.IsNullOrWhiteSpace(raw))
         {
-            // נכשלים אם אין תוכן
             return false;
         }
-
-        // מסירים רווחים מיותרים
+ 
         var trimmed = raw.Trim();
         // מחפשים נקודה עשרונית אם יש
         var decimalSeparatorIndex = trimmed.IndexOf('.');
@@ -427,10 +407,8 @@ public sealed class ParticipantsExcelValidator
             trimmed = trimmed[..decimalSeparatorIndex];
         }
 
-        // בודקים שיש בדיוק תשע ספרות
         if (trimmed.Length != 9 || !trimmed.All(char.IsDigit))
         {
-            // נכשלים אם האורך או התווים לא תקינים
             return false;
         }
 

@@ -35,9 +35,11 @@ public sealed class SocialConnectionScorer
         {
             throw new ArgumentOutOfRangeException(nameof(weight), "Weight must be greater than zero.");
         }
-
+        // בניית מפתחות משתתפים לקבוצות
         var participantGroupLookup = BuildParticipantGroupLookup(assignment);
+        // משקל ממומש
         var actualScore = 0.0;
+        // משקל מקסימלי
         var maxPossibleScore = 0.0;
 
         // שלב 1: עוברים על כל העדפה — מצטברים משקל מקסימלי ומשקל ממומש.
@@ -45,24 +47,24 @@ public sealed class SocialConnectionScorer
         {
             foreach (var preference in participant.Preferences)
             {
-                // דירוג 1 חזק יותר מדירוג 2 — משקל = 1/דירוג.
-                var preferenceScore = PreferenceRankToScore(preference.Rank);
-                maxPossibleScore += preferenceScore;
+            // מחשב את משקל ההעדפה בהתאם לדירוג
+            var preferenceScore = PreferenceRankToScore(preference.Rank);
+            maxPossibleScore += preferenceScore;
+ 
+             if (!participantGroupLookup.TryGetValue(participant.Id, out var participantGroupId))
+            {
+                continue;
+            }
 
-                if (!participantGroupLookup.TryGetValue(participant.Id, out var participantGroupId))
-                {
-                    continue;
-                }
+            if (!participantGroupLookup.TryGetValue(preference.PreferredParticipantId, out var preferredGroupId))
+            {
+                continue;
+            }
 
-                if (!participantGroupLookup.TryGetValue(preference.PreferredParticipantId, out var preferredGroupId))
-                {
-                    continue;
-                }
-
-                if (participantGroupId == preferredGroupId)
-                {
-                    actualScore += preferenceScore;
-                }
+            if (participantGroupId == preferredGroupId)
+            {
+                actualScore += preferenceScore;
+            }
             }
         }
 
@@ -75,6 +77,11 @@ public sealed class SocialConnectionScorer
         return new Score(Math.Clamp(percentage, 0.0, 100.0));
     }
 
+    /// <summary>
+    /// בונה מפתחות משתתפים לקבוצות
+    /// </summary>
+    /// <param name="assignment">החלוקה</param>
+    /// <returns>מפתחות משתתפים לקבוצות</returns>
     private static Dictionary<ParticipantId, GroupId> BuildParticipantGroupLookup(Assignment assignment)
     {
         var lookup = new Dictionary<ParticipantId, GroupId>();
@@ -95,5 +102,7 @@ public sealed class SocialConnectionScorer
     /// קלט עיקרי: דירוג (Rank) חיובי.
     /// פלט עיקרי: משקל 1/דירוג.
     /// </summary>
+    /// <param name="rank">דירוג</param>
+    /// <returns>משקל</returns>
     private static double PreferenceRankToScore(int rank) => 1.0 / rank;
 }

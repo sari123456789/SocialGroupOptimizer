@@ -51,7 +51,7 @@ public sealed class LowScoreGroupStrategy : IMoveCandidateStrategy
     }
 
     /// <summary>
-    /// חולשת קבוצה = סכום PreferredOutsideCount של חבריה (מדד עקבי עם הבנייה ב-RuntimeDataBuilder).
+    /// חולשת הקבוצה
     /// </summary>
     private static int ComputeGroupWeakness(GroupId groupId, RuntimeDataSnapshot snapshot)
     {
@@ -73,6 +73,13 @@ public sealed class LowScoreGroupStrategy : IMoveCandidateStrategy
         return weakness;
     }
 
+    /// <summary>
+    /// לבחור מתוך הקבוצה החלשה את המשתתפים שכדאי לנסות לשפר
+    /// </summary>
+    /// <param name="groupId">מזהה הקבוצה</param>
+    /// <param name="weakness">חולשת הקבוצה</param>
+    /// <param name="snapshot">נתוני הריצה</param>
+    /// <param name="proposals">רשימת הצעות החלפה</param>
     private static void AddProposalsForWeakGroup(
         GroupId groupId,
         int weakness,
@@ -83,7 +90,7 @@ public sealed class LowScoreGroupStrategy : IMoveCandidateStrategy
         {
             return;
         }
-
+        //לוקחת עד 3 משתתפים שכדאי לנסות לשפר - המשתתפים שיש להם כמה שיותר מועדפים בחוץ
         var unsatisfiedMembers = groupProfile.Participants
             .Select(memberId => snapshot.ParticipantProfiles.TryGetValue(memberId, out var profile) ? profile : null)
             .Where(profile => profile is not null && profile.PreferredOutsideCount > 0)
@@ -91,19 +98,28 @@ public sealed class LowScoreGroupStrategy : IMoveCandidateStrategy
             .ThenBy(profile => profile!.ParticipantId.Value, StringComparer.Ordinal)
             .Take(MaxMembersPerGroup);
 
+        //מוסיף הצעות החלפה עבור המשתתפים שכדאי לנסות לשפר
         foreach (var member in unsatisfiedMembers)
         {
             AddProposalForMember(member!, groupId, weakness, snapshot, proposals);
         }
     }
-
+    /// <summary>
+    /// מוסיף הצעות החלפה עבור משתתף בקבוצה חלשה
+    /// </summary>
+    /// <param name="member">משתתף בקבוצה חלשה</param>
+    /// <param name="sourceGroupId">מזהה הקבוצה המקורית</param>
+    /// <param name="weakness">חולשת הקבוצה</param>
+    /// <param name="snapshot">נתוני הריצה</param>
+    /// <param name="proposals">רשימת הצעות החלפה</param>
     private static void AddProposalForMember(
         ParticipantRuntimeProfile member,
         GroupId sourceGroupId,
         int weakness,
         RuntimeDataSnapshot snapshot,
         List<CandidateProposal> proposals)
-    {
+    {   
+        //מציאת המועדפים של המשתתף
         var preferredIds = snapshot.PreferenceIndex
             .GetPreferredByParticipant(member.ParticipantId)
             .Select(preference => preference.PreferredParticipantId)
@@ -116,7 +132,7 @@ public sealed class LowScoreGroupStrategy : IMoveCandidateStrategy
 
         GroupId? bestTargetGroup = null;
         var bestCount = 0;
-
+        //מציאת הקבוצה המועדפת ביותר עבור המשתתף
         foreach (var preferredId in preferredIds)
         {
             if (!snapshot.ParticipantProfiles.TryGetValue(preferredId, out var preferredProfile))
@@ -143,17 +159,17 @@ public sealed class LowScoreGroupStrategy : IMoveCandidateStrategy
         {
             return;
         }
-
+        //בוחר את מי להוציא מקבוצת היעד להחלפה
         var swapPartner = SwapPartnerSelector.SelectLowestContributionMember(
             bestTargetGroup.Value,
             snapshot,
             preferredIds);
-
+        //אם אין משתתף להחלפה, לא מוסיפים הצעה
         if (swapPartner is null)
         {
             return;
         }
-
+        //מוסיפים הצעה להחלפה
         var move = MoveCandidate.Swap(
             member.ParticipantId,
             swapPartner.Value,
@@ -165,7 +181,13 @@ public sealed class LowScoreGroupStrategy : IMoveCandidateStrategy
 
         proposals.Add(new CandidateProposal(move, CandidateSource.LowScoreGroup, reason, priority));
     }
-
+    /// <summary>
+    /// מציאת מספר המועדפים בקבוצה
+    /// </summary>
+    /// <param name="preferredIds">רשימת המועדפים</param>
+    /// <param name="groupId">מזהה הקבוצה</param>
+    /// <param name="snapshot">נתוני הריצה</param>
+    /// <returns>מספר המועדפים בקבוצה</returns>
     private static int CountPreferredInGroup(
         HashSet<ParticipantId> preferredIds,
         GroupId groupId,
@@ -184,4 +206,4 @@ public sealed class LowScoreGroupStrategy : IMoveCandidateStrategy
 
         return count;
     }
-}
+} 

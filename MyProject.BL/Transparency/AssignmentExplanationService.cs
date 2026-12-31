@@ -32,8 +32,6 @@ public sealed class AssignmentExplanationService : IAssignmentExplanationService
 
     /// <summary>
     /// תפקיד הפונקציה: מסבירה למשתמש למה משתתף שובץ בקבוצה הנוכחית ומה החלופות.
-    /// קלט עיקרי: חלוקה, מזהה משתתף, משתתפים ואילוצים.
-    /// פלט עיקרי: ParticipantPlacementExplanation — Read Only, ללא שינוי מצב.
     /// </summary>
     /// <inheritdoc/>
     public ParticipantPlacementExplanation ExplainParticipantPlacement(
@@ -167,6 +165,18 @@ public sealed class AssignmentExplanationService : IAssignmentExplanationService
             swapAlternatives);
     }
 
+    /// <summary>
+    /// מעריכה את החלופות החלופיות להחלפה
+    /// </summary>
+    /// <param name="assignment">החלוקה</param>
+    /// <param name="participantId">משתתף</param>
+    /// <param name="currentGroup">קבוצה נוכחית</param>
+    /// <param name="participants">רשימת משתתפים</param>
+    /// <param name="participantById">מפתח משתתף</param>
+    /// <param name="constraints">אילוצים</param>
+    /// <param name="scoreDenominator">מכנה קבוע לחישוב הציון</param>
+    /// <param name="currentScore">ציון נוכחי</param>
+    /// <returns>רשימת הערכות להחלפות</returns>
     private List<AlternativeSwapEvaluation> EvaluateSwapAlternatives(
         Assignment assignment,
         ParticipantId participantId,
@@ -206,6 +216,13 @@ public sealed class AssignmentExplanationService : IAssignmentExplanationService
         return swapAlternatives;
     }
 
+    /// <summary>
+    /// מעריכה את החלופה החלופית להחלפה
+    /// </summary>
+    /// <param name="assignment">החלוקה</param>
+    /// <param name="participantId">משתתף</param>
+    /// <param name="targetGroup">קבוצה יעד</param>
+    /// <param name="swapWithParticipantId">משתתף להחלפה</param>
     private AlternativeSwapEvaluation EvaluateSwapAlternative(
         Assignment assignment,
         ParticipantId participantId,
@@ -305,7 +322,12 @@ public sealed class AssignmentExplanationService : IAssignmentExplanationService
             assignmentDelta,
             reasons);
     }
-
+    /// <summary>
+    /// ממיר אילוץ שנפרץ לסיבה בהסבר
+    /// </summary>
+    /// <param name="broken">אילוץ שנפרץ</param>
+    /// <param name="targetGroupId">קבוצה יעד</param>
+    /// <returns>סיבה בהסבר</returns>
     private static ExplanationReason MapBrokenConstraintToReason(
         BrokenConstraint broken,
         GroupId targetGroupId)
@@ -345,6 +367,15 @@ public sealed class AssignmentExplanationService : IAssignmentExplanationService
     /// קלט עיקרי: חלוקה, משתתף, קבוצת יעד, אילוצים וציון נוכחי.
     /// פלט עיקרי: AlternativeGroupEvaluation.
     /// </summary>
+    /// <param name="assignment">החלוקה</param>
+    /// <param name="participantId">משתתף</param>
+    /// <param name="targetGroup">קבוצה יעד</param>
+    /// <param name="participants">רשימת משתתפים</param>
+    /// <param name="participantById">מפתח משתתף</param>
+    /// <param name="constraints">אילוצים</param>
+    /// <param name="scoreDenominator">מכנה קבוע לחישוב הציון</param>
+    /// <param name="currentScore">ציון נוכחי</param>
+    /// <returns>הערכת החלופה</returns>
     private AlternativeGroupEvaluation EvaluateTransferAlternative(
         Assignment assignment,
         ParticipantId participantId,
@@ -448,6 +479,11 @@ public sealed class AssignmentExplanationService : IAssignmentExplanationService
     /// קלט עיקרי: משתתף, חברי קבוצה, רשימת משתתפים.
     /// פלט עיקרי: רשימת ExplanationReason.
     /// </summary>
+    /// <param name="participantId">משתתף</param>
+    /// <param name="currentMembers">חברי קבוצה</param>
+    /// <param name="participants">רשימת משתתפים</param>
+    /// <param name="participantById">מפתח משתתף</param>
+    /// <returns>רשימת סיבות</returns>
     private static List<ExplanationReason> BuildCurrentGroupReasons(
         ParticipantId participantId,
         IReadOnlyList<ParticipantId> currentMembers,
@@ -503,6 +539,10 @@ public sealed class AssignmentExplanationService : IAssignmentExplanationService
     /// <summary>
     /// סך משקל ההעדפות שמערב את המשתתף — מכנה קבוע (אינו תלוי בקבוצה).
     /// </summary>
+    /// <param name="participantId">משתתף</param>
+    /// <param name="participants">רשימת משתתפים</param>
+    /// <param name="participantById">מפתח משתתף</param>
+    /// <returns>סך משקל ההעדפות</returns>
     private static double ComputeScoreDenominator(
         ParticipantId participantId,
         IReadOnlyList<Participant> participants,
@@ -535,6 +575,12 @@ public sealed class AssignmentExplanationService : IAssignmentExplanationService
     /// קלט עיקרי: משתתף, חברי קבוצה, מכנה קבוע.
     /// פלט עיקרי: אחוז 0–100.
     /// </summary>
+    /// <param name="participantId">משתתף</param>
+    /// <param name="groupMembers">חברי קבוצה</param>
+    /// <param name="participants">רשימת משתתפים</param>
+    /// <param name="participantById">מפתח משתתף</param>
+    /// <param name="denominator">מכנה קבוע</param>
+    /// <returns>אחוז תרומת משתתף לציון החברתי בקבוצה</returns>
     private static double ComputeParticipantScorePercent(
         ParticipantId participantId,
         IReadOnlyList<ParticipantId> groupMembers,
@@ -575,8 +621,17 @@ public sealed class AssignmentExplanationService : IAssignmentExplanationService
         return Math.Clamp(percent, 0.0, 100.0);
     }
 
+    /// <summary>
+    /// ממיר דירוג למשקל
+    /// </summary>
+    /// <param name="rank">דירוג</param>
+    /// <returns>משקל</returns>
     private static double RankToWeight(int rank) => rank <= 0 ? 0 : 1.0 / rank;
-
+    /// <summary>
+    /// בונה מפתח משתתף
+    /// </summary>
+    /// <param name="participants">רשימת משתתפים</param>
+    /// <returns>מפתח משתתף בכל משתתף ברשימה</returns>
     private static Dictionary<ParticipantId, Participant> BuildParticipantLookup(
         IReadOnlyList<Participant> participants)
     {

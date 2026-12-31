@@ -9,30 +9,21 @@ namespace MyProject.Core.Domain.Constraints;
 /// <summary>
 /// אילוץ איזון יחסי: בכל קבוצה, חלוקת הרמות במימד <see cref="TargetDimension"/> דומה לחלוקה הכללית.
 /// </summary>
-/// <remarks>
-/// <para>מגיע מ־Data כש־<c>AssignmentClassificationConstraint.IsBalanceOrSeparation == true</c>.</para>
-/// <para><see cref="DimensionLevels"/> — כל הרמות האפשריות במימד (מטבלת <c>ClassificationLevels</c>).</para>
-/// <para>מפת הסיווגים נבנית ב־<c>ConstraintMapper.BuildParticipantClassificationsMap</c>.</para>
-/// </remarks>
 public sealed class ClassificationProportionalBalanceConstraint : IConstraint
 {
-    /// <summary>סטייה מקסימלית מותרת בבדיקה שלמות (0 = איזון מדויק).</summary>
-    public const long DefaultMaxScaledDeviation = 8L;
-
     private readonly ClassificationDimensionCode _targetDimension;
     private readonly HashSet<ClassificationLevelCode> _dimensionLevels;
     private readonly IReadOnlyDictionary<ParticipantId, IReadOnlyDictionary<ClassificationDimensionCode, ClassificationLevelCode>> _participantClassifications;
-
-    /// <summary>בונה אילוץ עם סטייה מקסימלית ברירת מחדל (איזון מדויק).</summary>
-    public ClassificationProportionalBalanceConstraint(
-        ClassificationDimensionCode targetDimension,
-        IEnumerable<ClassificationLevelCode> dimensionLevels,
-        IReadOnlyDictionary<ParticipantId, IReadOnlyDictionary<ClassificationDimensionCode, ClassificationLevelCode>> participantClassifications)
-        : this(targetDimension, dimensionLevels, participantClassifications, DefaultMaxScaledDeviation)
-    {
-    }
-
-    /// <summary>בונה אילוץ עם רף סטייה מותאם (לסובלנות קלה לפני/אחרי עיגול).</summary>
+  
+    /// <summary>
+    /// תפקיד הפונקציה: בונה אילוץ איזון יחסי.
+    /// </summary>
+    /// <param name="targetDimension">מימד הסיווג שאילוץ זה מגדיר</param>
+    /// <param name="dimensionLevels">רשימת רמות הסיווג המותרות לאילוץ</param>
+    /// <param name="participantClassifications">מיפוי משתתף לרמות סיווג בכל מימד</param>
+    /// <param name="maxScaledDeviation">מקסימום סטייה מותרת בהצגה מכווצת (scaled deviation)</param>
+    /// <exception cref="ArgumentNullException">נפילה במקרה שמיפוי המשתתפים חסר</exception>
+    /// <exception cref="ArgumentOutOfRangeException">נפילה במקרה שהסטייה המכווצת שלילית</exception>
     public ClassificationProportionalBalanceConstraint(
         ClassificationDimensionCode targetDimension,
         IEnumerable<ClassificationLevelCode> dimensionLevels,
@@ -63,7 +54,7 @@ public sealed class ClassificationProportionalBalanceConstraint : IConstraint
     /// <summary>כל הרמות האפשריות במימד — משמשות לספירה ולהשוואה.</summary>
     public IReadOnlySet<ClassificationLevelCode> DimensionLevels => _dimensionLevels;
 
-    /// <summary>רף לנוסחת הסטייה המוגברת (ראו <see cref="IsSatisfied"/>).</summary>
+    /// <summary>רף לנוסחת |g·N − G·n| — מחושב מאחוז הסטייה בהגדרות האלגוריתם.</summary>
     public long MaxScaledDeviation { get; }
 
     public ConstraintType Type => ConstraintType.ClassificationProportionalBalance;
@@ -141,7 +132,6 @@ public sealed class ClassificationProportionalBalanceConstraint : IConstraint
             {
                 var g = groupCounts[level];
                 var gGlobal = globalCounts[level];
-                // g/n ≈ G/N  ⟺  |g·N − G·n| ≤ MaxScaledDeviation
                 var deviation = Math.Abs((long)g * nTotal - (long)gGlobal * n);
                 if (deviation > MaxScaledDeviation)
                 {

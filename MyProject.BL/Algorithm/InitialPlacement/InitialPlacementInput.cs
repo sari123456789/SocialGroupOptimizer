@@ -10,9 +10,6 @@ namespace MyProject.BL.Algorithm.InitialPlacement;
 /// <summary>
 /// תפקיד: חוזה הקלט המרכזי לריצה אחת של תהליך ההצבה הראשונית — מחזיק הקשר ריצה, משתתפים ואילוצים.
 /// </summary>
-/// <remarks>
-/// נבנה בשכבת BL ומועבר לכל הרכיבים (Feasibility, Greedy, Repair, Solver).
-/// </remarks>
 public sealed class InitialPlacementInput
 {
     /// <summary>
@@ -40,7 +37,6 @@ public sealed class InitialPlacementInput
     /// <summary>
     /// תפקיד: מזהה ריצה ו-seed — לשחזור ולוגים.
     /// </summary>
-    /// <remarks>נקרא מכל רכיבי InitialPlacement שצריכים הקשר ריצה.</remarks>
     public InitialPlacementExecutionContext ExecutionContext { get; }
 
     /// <summary>

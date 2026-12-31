@@ -52,7 +52,12 @@ public sealed class NearMissStrategy : IMoveCandidateStrategy
 
         return proposals;
     }
-
+    /// <summary>
+    /// מוסיף הצעות החלפה עבור משתתף כמעט-שיפור
+    /// </summary>
+    /// <param name="nearMiss">משתתף כמעט-שיפור</param>
+    /// <param name="snapshot">נתוני הריצה</param>
+    /// <param name="proposals">רשימת הצעות החלפה</param>
     private static void AddProposalsForNearMiss(
         ParticipantRuntimeProfile nearMiss,
         RuntimeDataSnapshot snapshot,

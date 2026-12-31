@@ -19,7 +19,6 @@ internal static class AlgorithmSettingsRegistration
             // סינטקס: nameof(AlgorithmSettings.MaxIterations) = מחרוזת "MaxIterations" בטוחה לריפקטור.
             section.GetValue(nameof(AlgorithmSettings.MaxIterations), AlgorithmSettings.DefaultMaxIterations),
             section.GetValue(nameof(AlgorithmSettings.CandidateCount), AlgorithmSettings.DefaultCandidateCount),
-            section.GetValue(nameof(AlgorithmSettings.RepairAttempts), AlgorithmSettings.DefaultRepairAttempts),
             section.GetValue(nameof(AlgorithmSettings.SolverDifficultyThreshold), AlgorithmSettings.DefaultSolverDifficultyThreshold),
             section.GetValue(nameof(AlgorithmSettings.SolverTimeoutMs), AlgorithmSettings.DefaultSolverTimeoutMs),
             // סינטקס: ! אחרי GetValue — null-forgiving; אומר לקומפיילר שהערך לא null (URL חובה).
