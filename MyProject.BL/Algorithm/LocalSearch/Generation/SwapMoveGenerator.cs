@@ -66,11 +66,11 @@ public sealed class SwapMoveGenerator
         // שלב 1: המדיניות מחזירה תת-רשימה של IMoveCandidateStrategy — לא מייצרת moves.
         var strategies = _policy.SelectStrategies(snapshot, context);
 
-        // שלב 2: איחוד — List + AddRange מוסיף את כל האלמנטים מכל אסטרטגיה לרשימה אחת.
+        // שלב 2: איחוד — List + AddRange מוסיף את כל ההצעות מכל אסטרטגיה לרשימה אחת.
         var merged = new List<CandidateProposal>();
         foreach (var strategy in strategies)
         {
-            // Generate מחזיר IReadOnlyList — AddRange מקבל IEnumerable ומעתיק.
+
             merged.AddRange(strategy.Generate(state, snapshot, context));
         }
 
@@ -82,12 +82,8 @@ public sealed class SwapMoveGenerator
         // שלב 3: Deduplicate — HashSet מפתחות; שומר הצעה ראשונה לכל move זהה.
         var unique = CandidateDeduplicator.Deduplicate(merged);
 
-        // שלב 4–5: LINQ על IEnumerable — לא משנה את unique, יוצר רצף חדש.
-        // OrderByDescending — Priority גבוה קודם.
-        // ThenBy — שובר שוויון: קודם לפי enum Source, אחר כך לפי מזהה משתתף (מיון יציב).
-        // Take — לוקח רק את _candidateLimit הראשונים אחרי המיון.
-        // ToList — materialize: מבצע את כל השאילתה ומחזיר List (ממומש כ-IReadOnlyList).
-        // חשוב: מחזירים CandidateProposal מלא — לא .Select(p => p.Move) שמאבד מטא-דאטה.
+
+        // ממיין את ההצעות לפי עדיפות, סוג האסטרטגיה ומזהה המשתתף
         return unique
             .OrderByDescending(proposal => proposal.Priority)
             .ThenBy(proposal => proposal.Source)

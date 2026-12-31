@@ -63,17 +63,19 @@ public sealed class LowContributionStrategy : IMoveCandidateStrategy
         RuntimeDataSnapshot snapshot,
         List<CandidateProposal> proposals)
     {
+        // סופר כמה מבקשים מבחוץ ירוויחו מהחלפת משתתף זה בקבוצה.
         var satisfiedPreferredByWanter = CountExternalWantersGain(contributorId, groupId, groupProfile, snapshot);
         if (satisfiedPreferredByWanter.Count == 0)
         {
             return;
         }
 
+        //מי שהכי ירוויח מההחלפה
         var bestWanter = satisfiedPreferredByWanter
             .OrderByDescending(entry => entry.Value)
             .ThenBy(entry => entry.Key.Value, StringComparer.Ordinal)
             .First();
-
+        //בדיקה אם המשתתף המבקש הטוב ביותר קיים בפרופיל המשתתפים
         if (!snapshot.ParticipantProfiles.TryGetValue(bestWanter.Key, out var wanterProfile))
         {
             return;
@@ -102,13 +104,14 @@ public sealed class LowContributionStrategy : IMoveCandidateStrategy
     {
         var gainByWanter = new Dictionary<ParticipantId, int>();
 
+        //עובר על כל חברי הקבוצה של המשתתף בעל התרומה הנמוכה
         foreach (var memberId in groupProfile.Participants)
         {
             if (memberId.Equals(contributorId))
             {
                 continue;
             }
-
+            //עובר על כל המבקשים מבחוץ שמעדיפים את חבר הקבוצה הזה
             foreach (var wanterId in snapshot.PreferenceIndex.GetParticipantsWhoPrefer(memberId))
             {
                 if (!snapshot.ParticipantProfiles.TryGetValue(wanterId, out var wanterProfile))

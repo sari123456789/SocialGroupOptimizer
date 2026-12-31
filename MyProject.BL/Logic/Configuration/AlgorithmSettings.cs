@@ -1,5 +1,4 @@
 using System;
-using MyProject.Core.Domain.Constraints;
 
 namespace MyProject.BL.Logic.Configuration;
 
@@ -23,11 +22,6 @@ public sealed class AlgorithmSettings
     public const int DefaultCandidateCount = 10;
 
     /// <summary>
-    /// מספר ניסיונות תיקון ברירת מחדל.
-    /// </summary>
-    public const int DefaultRepairAttempts = 5;
-
-    /// <summary>
     /// סף קושי ברירת מחדל (0–100) למעבר ממסלול חמדני לפותר חיצוני.
     /// </summary>
     public const int DefaultSolverDifficultyThreshold = 70;
@@ -48,7 +42,7 @@ public sealed class AlgorithmSettings
     public const int DefaultSolverPollIntervalMs = 500;
 
     /// <summary>
-    /// סטייה מותרת באחוזים מאיזון סיווג יחסי (0 = מדויק, 10 = עד 10%).
+    /// סטייה מותרת באחוזים מאיזון סיווג יחסי (0 = איזון מדויק, 10 = עד 10%).
     /// </summary>
     public const int DefaultClassificationBalanceTolerancePercent = 10;
 
@@ -89,7 +83,6 @@ public sealed class AlgorithmSettings
         : this(
             DefaultMaxIterations,
             DefaultCandidateCount,
-            DefaultRepairAttempts,
             DefaultSolverDifficultyThreshold,
             DefaultSolverTimeoutMs,
             DefaultSolverBaseUrl,
@@ -106,11 +99,10 @@ public sealed class AlgorithmSettings
     /// <summary>
     /// מאתחל עם פרמטרי ליבה; שאר הגדרות הפותר נשארות בברירת מחדל.
     /// </summary>
-    public AlgorithmSettings(int maxIterations, int candidateCount, int repairAttempts, int solverDifficultyThreshold)
+    public AlgorithmSettings(int maxIterations, int candidateCount, int solverDifficultyThreshold)
         : this(
             maxIterations,
             candidateCount,
-            repairAttempts,
             solverDifficultyThreshold,
             DefaultSolverTimeoutMs,
             DefaultSolverBaseUrl,
@@ -130,7 +122,6 @@ public sealed class AlgorithmSettings
     public AlgorithmSettings(
         int maxIterations,
         int candidateCount,
-        int repairAttempts,
         int solverDifficultyThreshold,
         int solverTimeoutMs,
         string solverBaseUrl,
@@ -151,11 +142,6 @@ public sealed class AlgorithmSettings
         if (candidateCount <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(candidateCount), "Candidate count must be greater than zero.");
-        }
-
-        if (repairAttempts <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(repairAttempts), "Repair attempts must be greater than zero.");
         }
 
         if (solverDifficultyThreshold < 0 || solverDifficultyThreshold > 100)
@@ -229,7 +215,6 @@ public sealed class AlgorithmSettings
 
         MaxIterations = maxIterations;
         CandidateCount = candidateCount;
-        RepairAttempts = repairAttempts;
         SolverDifficultyThreshold = solverDifficultyThreshold;
         SolverTimeoutMs = solverTimeoutMs;
         SolverBaseUrl = solverBaseUrl;
@@ -254,11 +239,6 @@ public sealed class AlgorithmSettings
     public int CandidateCount { get; }
 
     /// <summary>
-    /// מספר ניסיונות תיקון לפתרון לא חוקי.
-    /// </summary>
-    public int RepairAttempts { get; }
-
-    /// <summary>
     /// סף קושי למעבר למסלול פותר חיצוני.
     /// </summary>
     public int SolverDifficultyThreshold { get; }
@@ -279,7 +259,8 @@ public sealed class AlgorithmSettings
     public int SolverPollIntervalMs { get; }
 
     /// <summary>
-    /// אחוז סטייה מותרת מאיזון סיווג יחסי בין קבוצות.
+    /// אחוז סטייה מותרת מאיזון סיווג יחסי בין קבוצות (0–50).
+    /// הערך היחיד שקובע את רף האיזון — ראו <see cref="ComputeMaxScaledDeviation"/>.
     /// </summary>
     public int ClassificationBalanceTolerancePercent { get; }
 
@@ -314,13 +295,13 @@ public sealed class AlgorithmSettings
     public int MaxGroupRebalancePasses { get; }
 
     /// <summary>
-    /// מחשב סטייה מקסימלית בקנה מידה לפי מספר משתתפים ואחוז סובלנות.
+    /// ממיר את <see cref="ClassificationBalanceTolerancePercent"/> לרף בדיקת האילוץ |g·N − G·n|.
     /// </summary>
     public long ComputeMaxScaledDeviation(int participantCount)
     {
-        if (participantCount <= 0 || ClassificationBalanceTolerancePercent <= 0)
+        if (participantCount <= 0 || ClassificationBalanceTolerancePercent == 0)
         {
-            return ClassificationProportionalBalanceConstraint.DefaultMaxScaledDeviation;
+            return 0L;
         }
 
         return (long)Math.Ceiling(

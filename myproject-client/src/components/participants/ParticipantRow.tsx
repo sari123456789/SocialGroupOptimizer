@@ -43,6 +43,11 @@ export function ParticipantRow({ participant }: ParticipantRowProps) {
       </div>
 
       <div className="hidden flex-wrap justify-end gap-1 sm:flex">
+        {Object.keys(participant.classifications).length === 0 && (
+          <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs text-slate-400">
+            ללא סיווגים
+          </span>
+        )}
         {Object.entries(participant.classifications).map(([dimension, level]) => (
           <span
             key={`${dimension}-${level}`}

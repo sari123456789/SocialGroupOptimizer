@@ -47,9 +47,13 @@ public sealed class FriendClusterIndex
         }
 
         var adjacency = BuildAdjacency(mutualPreferenceIndex, participants);
+        //מילון לשמירת מזהי קלאסטרים לפי משתתף - לכל משתתף מזהה קלאסטר שהוא שייך אליו
         var clusterIdByParticipant = new Dictionary<ParticipantId, int>();
+        //מילון לשמירת קלאסטרים לפי מזהי קלאסטרים - לכל קלאסטר מזהה קלאסטר ורשימת חברי הקלאסטר
         var clustersById = new Dictionary<int, IReadOnlyList<ParticipantId>>();
+        //מזהי משתתפים שכבר בוקרו
         var visited = new HashSet<ParticipantId>();
+        //מזהה הקלאסטר הבא 
         var nextClusterId = 0;
 
         // DFS על כל משתתף שלא בוקר — כל רכיב קשיר = קלאסטר.
@@ -59,10 +63,12 @@ public sealed class FriendClusterIndex
             {
                 continue;
             }
-
+            //מאתחל רכיב קשיר (אשכול חברים) בגרף קשרים הדדיים
             var clusterMembers = CollectConnectedComponent(participant.Id, adjacency, visited);
+            //מכניסים את חברי הקלאסטר למילון שהמזהה קלאסטר הוא המפתח והערך הוא רשימת חברי הקלאסטר
             clustersById[nextClusterId] = clusterMembers;
 
+            //מכניסים את חברי הקלאסטר למילון שהמשתתף הוא המפתח והערך הוא המזהה קלאסטר שהוא שייך אליו
             foreach (var memberId in clusterMembers)
             {
                 clusterIdByParticipant[memberId] = nextClusterId;
@@ -131,13 +137,19 @@ public sealed class FriendClusterIndex
             : -1;
     }
 
+    /// <summary>
+    /// בונה גרף קשרים הדדיים
+    /// </summary>
+    /// <param name="mutualPreferenceIndex">אינדקס הדדיות — מגדיר את קשתות הגרף.</param>
+    /// <param name="participants">כל המשתתפים — כולל בודדים ללא קשרים.</param>
+    /// <returns>גרף קשרים הדדיים.</returns>
     private static Dictionary<ParticipantId, HashSet<ParticipantId>> BuildAdjacency(
         MutualPreferenceIndex mutualPreferenceIndex,
         IReadOnlyList<Participant> participants)
     {
         var adjacency = new Dictionary<ParticipantId, HashSet<ParticipantId>>();
 
-        // לכל משתתף — HashSet של שכנים (קשרים הדדיים) ל-DFS.
+        // לכל משתתף מועתקים המשתתפים שיש לו איתם קשר הדדי
         foreach (var participant in participants)
         {
             adjacency[participant.Id] = mutualPreferenceIndex
@@ -148,13 +160,20 @@ public sealed class FriendClusterIndex
         return adjacency;
     }
 
+    /// <summary>
+    /// מאתחל רכיב קשיר (אשכול חברים) בגרף קשרים הדדיים
+    /// </summary>
+    /// <param name="startParticipantId">משתתף ההתחלה.</param>
+    /// <param name="adjacency">גרף קשרים הדדיים.</param>
+    /// <param name="visited">מזהי משתתפים שכבר בוקרו.</param>
+    /// <returns>רשימת חברי הקלאסטר.</returns>
     private static IReadOnlyList<ParticipantId> CollectConnectedComponent(
         ParticipantId startParticipantId,
         Dictionary<ParticipantId, HashSet<ParticipantId>> adjacency,
         HashSet<ParticipantId> visited)
     {
         // DFS — חיפוש לעומק — עם Stack — מחסנית — לאוסף רכיב קשיר (אשכול חברים).
-        var clusterMembers = new List<ParticipantId>();
+        var clusterMembers = new List<ParticipantId>(); 
         var stack = new Stack<ParticipantId>();
         stack.Push(startParticipantId);
 
@@ -169,7 +188,7 @@ public sealed class FriendClusterIndex
             }
 
             clusterMembers.Add(currentId);
-
+            
             if (!adjacency.TryGetValue(currentId, out var neighbors))
             {
                 continue;

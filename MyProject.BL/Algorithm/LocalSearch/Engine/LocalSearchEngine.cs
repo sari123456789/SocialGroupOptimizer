@@ -24,9 +24,6 @@ public sealed class LocalSearchEngine : ILocalSearchEngine
     private readonly ISearchStrategy _searchStrategy;
     private readonly IMoveExecutor _moveExecutor;
 
-    /// <summary>
-    /// יוצר מנוע עם תלויות מוזרקות.
-    /// </summary>
     public LocalSearchEngine(
         AlgorithmSettings settings,
         SwapMoveGenerator generator,
@@ -43,10 +40,7 @@ public sealed class LocalSearchEngine : ILocalSearchEngine
 
     /// <summary>
     /// תפקיד הפונקציה: מריצה לולאת חיפוש מקומי עד שיפור, מיצוי מועמדים או מקסימום איטרציות.
-    /// קלט עיקרי: מצב התחלתי, משתתפים, אילוצים ומשקלות.
-    /// פלט עיקרי: מצב משופר, ציונים לפני/אחרי וסיבת עצירה.
     /// </summary>
-    /// <inheritdoc />
     public LocalSearchResult Improve(LocalSearchInput input)
     {
         if (input is null)
@@ -72,19 +66,18 @@ public sealed class LocalSearchEngine : ILocalSearchEngine
             input.ScoringWeights,
             visitedStateTracker);
 
-        var iterationIndex = 0;
-        var iterationsSinceImprovement = 0;
-        var movesExecuted = 0;
-        var executedMoves = new List<MoveExecutionResult>();
-        var stopReason = LocalSearchStopReason.MaxIterationsReached;
-        string? detailReason = null;
+        var iterationIndex = 0; // מספר האיטרציה הנוכחית
+        var iterationsSinceImprovement = 0; // מספר האיטרציות שלא היה שיפור בציון
+        var movesExecuted = 0; // מספר המהלכים שבוצעו
+        var executedMoves = new List<MoveExecutionResult>();//רשימת המהלכים שבוצעו
+        var stopReason = LocalSearchStopReason.MaxIterationsReached; // סיבת עצירה
+        string? detailReason = null; // פירוט נוסף
 
-        while (iterationIndex < _settings.MaxIterations)
+        while (iterationIndex < _settings.MaxIterations) // כל עוד יש איטרציות שנותרו
         {
-            // שלב 1: בניית אינדקסים ופרופילים לפי מצב החלוקה הנוכחי.
             var snapshot = RuntimeDataBuilder.Build(currentState, input.Participants);
 
-            var generationContext = new MoveGenerationContext(
+            var generationContext = new MoveGenerationContext( //יצירת הקלט ליצירת מועמדים להחלפה
                 iterationIndex,
                 iterationsSinceImprovement,
                 snapshot.IsolatedParticipantIds.Count,
@@ -92,7 +85,7 @@ public sealed class LocalSearchEngine : ILocalSearchEngine
                 currentState.ParticipantToGroup.Count,
                 currentState.GroupToParticipants.Count);
 
-            // שלב 2: יצירת מועמדי Swap — החלפה — ו-Transfer — העברה.
+            // שלב 2: יצירת מועמדים 
             var proposals = _generator.Generate(currentState, snapshot, generationContext);
 
             if (proposals.Count == 0)
@@ -104,6 +97,7 @@ public sealed class LocalSearchEngine : ILocalSearchEngine
 
             // שלב 3: הערכת כל המועמדים — אימות, ציון ובדיקת Hash — חתימה מחושבת.
             var results = _evaluationBatch.EvaluateAll(currentState, proposals, evaluationContext);
+            //שלב 4: בחירת המהלך הטוב ביותר
             var decision = _searchStrategy.SelectBest(results);
 
             if (!decision.HasSelectedMove)
@@ -113,8 +107,8 @@ public sealed class LocalSearchEngine : ILocalSearchEngine
                 break;
             }
 
-            var selectedResult = decision.SelectedResult!;
-            // שלב 4: ביצוע המהלך שנבחר על מצב החלוקה הראשי (לא על עותק).
+            var selectedResult = decision.SelectedResult!;//מהלך שנבחר
+            // שלב 5: ביצוע המהלך שנבחר
             var executionResult = _moveExecutor.ExecuteSelectedMove(
                 currentState,
                 selectedResult,
@@ -123,7 +117,7 @@ public sealed class LocalSearchEngine : ILocalSearchEngine
             executedMoves.Add(executionResult);
             movesExecuted++;
 
-            if (selectedResult.ScoreDelta > 0)
+             if (selectedResult.ScoreDelta > 0)
             {
                 iterationsSinceImprovement = 0;
             }
@@ -134,7 +128,7 @@ public sealed class LocalSearchEngine : ILocalSearchEngine
 
             iterationIndex++;
         }
-
+        //אם אין פירוט נוסף, מציבים פירוט ברירת מחדל
         if (detailReason is null)
         {
             detailReason = "Maximum local search iterations reached.";
@@ -154,8 +148,6 @@ public sealed class LocalSearchEngine : ILocalSearchEngine
 
     /// <summary>
     /// תפקיד הפונקציה: ממפה סטטוס החלטה לסיבת עצירה של החיפוש המקומי.
-    /// קלט עיקרי: סטטוס מ-BestImprovementSearchStrategy.
-    /// פלט עיקרי: ערך LocalSearchStopReason.
     /// </summary>
     private static LocalSearchStopReason MapStopReason(SearchDecisionStatus status) =>
         status switch

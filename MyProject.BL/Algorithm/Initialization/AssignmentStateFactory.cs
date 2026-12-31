@@ -18,9 +18,6 @@ public static class AssignmentStateFactory
     /// </summary>
     /// <param name="assignment">חלוקה מ-Initial Placement — כל משתתף מופיע בקבוצה אחת בלבד.</param>
     /// <returns>מצב חלוקה עם מיפויים, hash ראשוני וציון 0.</returns>
-    /// <remarks>
-    /// <para>נקרא מ-: מתזמר Local Search</para>
-    /// </remarks>
     public static AssignmentState CreateFromAssignment(Assignment assignment)
     {
         if (assignment is null)

@@ -30,6 +30,7 @@ export function CreateAssignmentPage() {
   const [maxGroupSize, setMaxGroupSize] = useState('2')
   const [importing, setImporting] = useState(false)
   const [validatingPlacement, setValidatingPlacement] = useState(false)
+  const [creationStatusText, setCreationStatusText] = useState<string | null>(null)
   const [errors, setErrors] = useState<string[]>([])
   const [connectionError, setConnectionError] = useState<string | null>(null)
 
@@ -136,6 +137,7 @@ export function CreateAssignmentPage() {
     }
 
     setImporting(true)
+    setCreationStatusText('מייבא...')
     setConnectionError(null)
     setErrors([])
 
@@ -159,6 +161,7 @@ export function CreateAssignmentPage() {
       }
 
       if (result.assignmentId) {
+        setCreationStatusText('שומר חלוקה...')
         await finishAssignmentCreation(result.assignmentId)
         return
       }
@@ -178,6 +181,7 @@ export function CreateAssignmentPage() {
       setErrors(['לא ניתן להעלות את הקובץ. נסי שוב או בדקי שה-API רץ.'])
     } finally {
       setImporting(false)
+      setCreationStatusText(null)
     }
   }
 
@@ -195,6 +199,7 @@ export function CreateAssignmentPage() {
     }
 
     setImporting(true)
+    setCreationStatusText('שומר חלוקה...')
     setConnectionError(null)
     setErrors([])
 
@@ -222,6 +227,7 @@ export function CreateAssignmentPage() {
       setConnectionError('לא ניתן ליצור את החלוקה.')
     } finally {
       setImporting(false)
+      setCreationStatusText(null)
     }
   }
 
@@ -239,13 +245,11 @@ export function CreateAssignmentPage() {
 
   const isBusy = importing || validatingPlacement
 
-  const busyButtonLabel = validatingPlacement
+  const busyButtonLabel = creationStatusText ?? (validatingPlacement
     ? 'מאמת חלוקה...'
     : importing
-      ? mode === 'excel'
-        ? 'מייבא...'
-        : 'יוצר חלוקה...'
-      : null
+      ? 'שומר חלוקה...'
+      : null)
 
   const settingsFields = (
     <div className="grid gap-4 sm:grid-cols-2">

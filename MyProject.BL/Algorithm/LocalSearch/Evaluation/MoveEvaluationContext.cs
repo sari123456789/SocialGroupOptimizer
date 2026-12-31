@@ -44,6 +44,6 @@ public sealed class MoveEvaluationContext
     /// <summary>משקלות ניקוד — לחישוב ציון אחרי מהלך חוקי.</summary>
     public ScoringWeights ScoringWeights { get; }
 
-    /// <summary>עוקב מצבים שבוקרו — אופציונלי; לסימון WasAlreadyVisited בלבד.</summary>
+    /// <summary>עוקב מצבים שבוקרו.</summary>
     public VisitedStateTracker? VisitedTracker { get; }
 }

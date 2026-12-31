@@ -9,15 +9,9 @@ namespace MyProject.BL.Algorithm.LocalSearch.Evaluation;
 /// <summary>
 /// מעריך מהלך — clone, אימות, ניקוד; לא מבצע move על המצב הראשי.
 /// </summary>
-/// <remarks>
-/// <para>תפקיד: הערכת CandidateProposal בודד; לא בוחר move ולא מעדכן RuntimeStateManager.</para>
-/// <para>נקרא מ-: MoveEvaluationBatch (לולאה), מתזמר עתידי.</para>
-/// <para>אסור: constraint.IsSatisfied ישיר, חישוב ציון ידני, ApplyMoveInPlace על currentState.</para>
-/// </remarks>
 public sealed class MoveEvaluator : IMoveEvaluator
 {
-    // תלויות דרך ממשקים — לא תלויים ב-ConstraintEngine/ScoringManager ישירות (למען בדיקות ו-DI).
-    private readonly IAssignmentValidator _validator;
+     private readonly IAssignmentValidator _validator;
     private readonly IAssignmentScorer _scorer;
 
     /// <summary>
@@ -30,8 +24,14 @@ public sealed class MoveEvaluator : IMoveEvaluator
         _validator = validator ?? throw new ArgumentNullException(nameof(validator));
         _scorer = scorer ?? throw new ArgumentNullException(nameof(scorer));
     }
-
-    /// <inheritdoc />
+    /// <summary>
+    /// 
+    /// </summary>
+    /// <param name="currentState"></param>
+    /// <param name="proposal"></param>
+    /// <param name="context"></param>
+    /// <returns></returns>
+    /// <exception cref="ArgumentNullException"></exception>
     public MoveEvaluationResult Evaluate(
         AssignmentState currentState,
         CandidateProposal proposal,
@@ -52,34 +52,31 @@ public sealed class MoveEvaluator : IMoveEvaluator
             throw new ArgumentNullException(nameof(context));
         }
 
-        // הציון "לפני" נלקח מהמצב הפעיל — AssignmentStateUpdater לא מעדכן CurrentScore אחרי move.
+        // ציון לפני המהלך
         var scoreBefore = currentState.CurrentScore;
 
-        // ApplyToClone: שכפול עמוק + יישום move על העותק בלבד.
-        // proposal.Move — ה-MoveCandidate הפנימי (Swap/Transfer); המטא-דאטה (Source, Priority) נשאר ב-proposal.
+        // יישום המהלך על העותק
         var resultingState = AssignmentStateUpdater.ApplyToClone(currentState, proposal.Move);
 
-        // המרה ל-Assignment ב-Core — גם ה-validator וגם ה-scorer עובדים על ישות Assignment.
+        // המרה ל-Assignment ב-Core
         var resultingAssignment = AssignmentStateConverter.ToAssignment(resultingState);
 
-        // out var errors — אם IsValid מחזיר false, errors מכילה רשימת הודעות בעברית/אנגלית מהמאמתים.
-        if (!_validator.IsValid(resultingAssignment, context.Constraints, out var errors))
+         if (!_validator.IsValid(resultingAssignment, context.Constraints, out var errors))
         {
-            // נתיב קצר: אין חישוב ציון למהלך לא חוקי (חוסך זמן ומונע שימוש בציון שגוי).
+            // מחזיר תוצאה לא חוקית עם הודעות שגיאה
             return MoveEvaluationResult.Invalid(proposal, scoreBefore, errors);
         }
 
-        // רק כאן קוראים ל-scorer — אחרי שאימות עבר בהצלחה.
+        // חישוב ציון אחרי המהלך
         var scoreAfter = _scorer.CalculateScore(
             resultingAssignment,
             context.Participants,
             context.ScoringWeights);
 
-        // ?. — null-conditional: אם VisitedTracker הוא null, הביטוי כולו מחזיר null ואז ?? false.
-        // HasSeen בודק hash של המצב אחרי המהלך — מידע ל-SearchStrategy, לא פוסל כאן.
+        // בדיקה האם המצב כבר בוקר
         var wasAlreadyVisited = context.VisitedTracker?.HasSeen(resultingState.CurrentHash) ?? false;
 
-        // Factory Valid מחשב ScoreDelta ו-IsImproving בתוך MoveEvaluationResult.
+        // מחזיר תוצאה חוקית עם ציון, מצב ו-hash
         return MoveEvaluationResult.Valid(
             proposal,
             scoreBefore,

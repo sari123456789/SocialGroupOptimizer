@@ -1,4 +1,3 @@
-using MyProject.BL.Algorithm.SolutionState;
 using MyProject.Core.Domain.ValueObjects;
 
 namespace MyProject.BL.Algorithm.LocalSearch.GroupRebalance.Models;
@@ -6,14 +5,17 @@ namespace MyProject.BL.Algorithm.LocalSearch.GroupRebalance.Models;
 /// <summary>
 /// תוצאת הערכה להצעת איזון בודדת — חוקיות, שיפור בציון ומצב מתקבל.
 /// </summary>
+/// <remarks>
+/// <para>נוצר ב-<see cref="Evaluation.GroupRebalanceEvaluator.Evaluate"/>.</para>
+/// <para><b>Rejected</b> — ההעברות מפרות אילוץ או לא משפרות ציון.</para>
+/// <para><b>Accepted</b> — חלוקה חוקית אחרי החבילה; <see cref="IsImproving"/> לפי השוואת ציונים.</para>
+/// </remarks>
 public sealed class GroupRebalanceResult
 {
     private GroupRebalanceResult(
         bool isValid,
         bool isImproving,
         GroupRebalanceCandidate? candidate,
-        AssignmentState? resultingState,
-        AssignmentHash? resultingHash,
         Score scoreBefore,
         Score? scoreAfter,
         double scoreDelta,
@@ -22,32 +24,34 @@ public sealed class GroupRebalanceResult
         IsValid = isValid;
         IsImproving = isImproving;
         Candidate = candidate;
-        ResultingState = resultingState;
-        ResultingHash = resultingHash;
         ScoreBefore = scoreBefore;
         ScoreAfter = scoreAfter;
         ScoreDelta = scoreDelta;
         Errors = errors ?? Array.Empty<string>();
     }
 
+    /// <summary>true אם כל האילוצים מתקיימים אחרי יישום החבילה.</summary>
     public bool IsValid { get; }
 
+    /// <summary>true אם הציון עלה (רק כש-<see cref="IsValid"/>).</summary>
     public bool IsImproving { get; }
 
+    /// <summary>המועמד שהוערך.</summary>
     public GroupRebalanceCandidate? Candidate { get; }
 
-    public AssignmentState? ResultingState { get; }
-
-    public AssignmentHash? ResultingHash { get; }
-
+    /// <summary>ציון לפני יישום החבילה.</summary>
     public Score ScoreBefore { get; }
 
+    /// <summary>ציון אחרי יישום — null אם נדחה.</summary>
     public Score? ScoreAfter { get; }
 
+    /// <summary>הפרש ציון (חיובי = שיפור).</summary>
     public double ScoreDelta { get; }
 
+    /// <summary>הודעות אילוץ — ריק בהצלחה.</summary>
     public IReadOnlyList<string> Errors { get; }
 
+    /// <summary>מצב שנדחה — אילוץ נשבר או חלוקה לא חוקית.</summary>
     public static GroupRebalanceResult Rejected(
         GroupRebalanceCandidate candidate,
         Score scoreBefore,
@@ -56,24 +60,20 @@ public sealed class GroupRebalanceResult
             isValid: false,
             isImproving: false,
             candidate,
-            resultingState: null,
-            resultingHash: null,
             scoreBefore,
             scoreAfter: null,
             scoreDelta: 0,
             errors);
 
+    /// <summary>מצב שעבר אימות — <see cref="IsImproving"/> נגזר מהשוואת ציונים.</summary>
     public static GroupRebalanceResult Accepted(
         GroupRebalanceCandidate candidate,
         Score scoreBefore,
-        Score scoreAfter,
-        AssignmentState resultingState) =>
+        Score scoreAfter) =>
         new(
             isValid: true,
             isImproving: scoreAfter.Value > scoreBefore.Value,
             candidate,
-            resultingState,
-            resultingHash: resultingState.CurrentHash,
             scoreBefore,
             scoreAfter,
             scoreDelta: scoreAfter.Value - scoreBefore.Value,

@@ -14,7 +14,7 @@ namespace MyProject.BL.Algorithm.InitialPlacement.Placement;
 /// או שהחלוקה הגולמית עוברת ל-<see cref="InitialFeasibilityDecider"/> ונכשלת.
 /// </para>
 /// <para>
-/// לאחר כל Swap — בדיקת חוקיות מלאה דרך <see cref="IAssignmentValidator"/>.
+/// מחפש מהלך Move/Swap יחיד שמייצר חלוקה חוקית מלאה דרך <see cref="IAssignmentValidator"/>.
 /// </para>
 /// </remarks>
 public sealed class LocalRepairEngine
@@ -39,14 +39,12 @@ public sealed class LocalRepairEngine
     /// <param name="groups">המצב הנוכחי (ישתנה במקום אם יימצא Swap מתאים).</param>
     /// <param name="input">קלט ההצבה הראשונית.</param>
     /// <param name="mandatoryUnits">מיפוי יחידות החובה — כל תיקון עובד ברמת יחידה שלמה.</param>
-    /// <param name="maxAttempts">מספר מקסימלי של ניסיונות Swap.</param>
     /// <param name="errors">שגיאות האחרונות אם לא הצלחנו לתקן.</param>
-    /// <returns><c>true</c> אם החלוקה הפכה חוקית; <c>false</c> אם נגמרו הניסיונות.</returns>
+    /// <returns><c>true</c> אם החלוקה הפכה חוקית; <c>false</c> אם לא נמצא מהלך מתקן.</returns>
     public bool TryRepair(
         List<Group> groups,
         InitialPlacementInput input,
         MandatoryUnitMap mandatoryUnits,
-        int maxAttempts,
         out IReadOnlyList<string> errors)
     {
         // groups:
@@ -73,19 +71,16 @@ public sealed class LocalRepairEngine
             throw new ArgumentNullException(nameof(mandatoryUnits));
         }
 
-        if (maxAttempts <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(maxAttempts), "Repair attempts must be greater than zero.");
-        }
-
         var constraints = input.Constraints;
         // טבלת חיפוש מהירה: לכל משתתף, מי אסור להיות איתו באותה קבוצה.
         var forbiddenLookup = BuildForbiddenLookup(input);
 
         // בניית ייצוג יחידתי: כל משתתף ממופה ליחידת שיבוץ שלמה (יחידת חובה או יחידת יחיד
         var participantToUnitId = BuildParticipantToUnitId(input, mandatoryUnits, out var unitIdToMembers);
-        // BuildAllGroupIds + BuildGroupCapacities (אותו קובץ) מגדירות את גבולות המשחק לתיקון.
+        
+        // בונה רשימת מזהי קבוצות שכבר קיימות בפועל.
         var allGroupIds = BuildAllGroupIds(input, groups);
+        // בונה מיפוי קיבולות של קבוצות.
         var capacities = BuildGroupCapacities(input, allGroupIds);
 
         if (!TryBuildUnitState(
@@ -101,37 +96,35 @@ public sealed class LocalRepairEngine
             errors = new[] { splitError };
             return false;
         }
-
-        // for עם מונה: אתחול; תנאי; צעד קידום.
-        for (var attempt = 0; attempt < maxAttempts; attempt++)
+        //בונה קבוצות מחדש מהמצב היחידתי.
+        var currentGroups = BuildGroupsFromUnitState(groupIdToUnitIds, unitIdToMembers);
+        if (_validator.IsValid(new Assignment(currentGroups), constraints, out errors))
         {
-            // בכל איטרציה בונים קבוצות מחדש מהמצב היחידתי, כדי להבטיח שלא מפצלים יחידות.
-            var currentGroups = BuildGroupsFromUnitState(groupIdToUnitIds, unitIdToMembers);
-            var currentAssignment = new Assignment(currentGroups);
-            if (_validator.IsValid(currentAssignment, constraints, out errors))
-            {
-                ApplyUnitStateToGroups(groups, currentGroups);
-                return true;
-            }
-
-            if (!TryApplyOneUnitLevelOperation(
-                    unitIdToMembers,
-                    unitIdToGroupId,
-                    groupIdToUnitIds,
-                    capacities,
-                    forbiddenLookup,
-                    constraints))
-            {
-                // לא נמצא מהלך חוקי נוסף, לכן עוצרים את הלולאה מוקדם.
-                break;
-            }
+            ApplyUnitStateToGroups(groups, currentGroups);
+            return true;
+        }
+        //חיפוש מהלך תיקון חוקי
+        if (!TryApplyOneUnitLevelOperation(
+                unitIdToMembers,
+                unitIdToGroupId,
+                groupIdToUnitIds,
+                capacities,
+                forbiddenLookup,
+                constraints))
+        {
+            errors = errors
+                .Concat(new[] { "No legal unit-level move or swap found without splitting mandatory units." })
+                .Distinct()
+                .ToList();
+            return false;
         }
 
-        var finalGroups = BuildGroupsFromUnitState(groupIdToUnitIds, unitIdToMembers);
-        var finalAssignment = new Assignment(finalGroups);
-        if (_validator.IsValid(finalAssignment, constraints, out errors))
+        //בונה קבוצות מחדש מהמצב היחידתי.
+        var repairedGroups = BuildGroupsFromUnitState(groupIdToUnitIds, unitIdToMembers);
+        //בודק אם החלוקה הנוכחית חוקית.
+        if (_validator.IsValid(new Assignment(repairedGroups), constraints, out errors))
         {
-            ApplyUnitStateToGroups(groups, finalGroups);
+            ApplyUnitStateToGroups(groups, repairedGroups);
             return true;
         }
 
@@ -192,13 +185,13 @@ public sealed class LocalRepairEngine
             .ToDictionary(
                 kv => kv.Key,
                 kv => (IReadOnlyList<ParticipantId>)kv.Value.ToList());
-        // 2) כל משתתף שלא נמצא ביחידת חובה מקבל יחידת יחיד חדשה.
+        // 2) מיפוי הפוך: לכל משתתף הערך הוא מספר היחידה שהוא שייך אליה.
         var participantToUnitId = new Dictionary<ParticipantId, int>();
         foreach (var unit in unitIdToMembers)
         {
             foreach (var participantId in unit.Value)
             {
-                // גישה למילון בסוגריים מרובעים: key -> value.
+ 
                 participantToUnitId[participantId] = unit.Key;
             }
         }
@@ -218,9 +211,14 @@ public sealed class LocalRepairEngine
             nextUnitId++;
         }
 
-        return participantToUnitId; // מחזיר את המיפוי הסופי של משתתף ליחידת שיבוץ, כאשר כל יחידה היא יחידת חובה או יחידת יחיד.
+        return participantToUnitId; 
     }
-
+    /// <summary>
+    /// תפקיד הפונקציה: בונה רשימת מזהי קבוצות שכבר קיימות בפועל.
+    /// </summary>
+    /// <param name="input">קלט ההצבה הראשונית.</param>
+    /// <param name="groups">קבוצות שכבר קיימות בפועל.</param>
+    /// <returns>רשימת מזהי קבוצות שכבר קיימות בפועל.</returns>
     private static IReadOnlyList<GroupId> BuildAllGroupIds(InitialPlacementInput input, IReadOnlyList<Group> groups)
     {
         // משלב שני מקורות:
@@ -238,12 +236,17 @@ public sealed class LocalRepairEngine
             .OrderBy(groupId => groupId.Value)
             .ToList();
     }
-
+    /// <summary>
+    /// תפקיד הפונקציה: בונה מיפוי קיבולות של קבוצות.
+    /// </summary>
+    /// <param name="input">קלט ההצבה הראשונית.</param>
+    /// <param name="allGroupIds">רשימת מזהי קבוצות שכבר קיימות בפועל.</param>
+    /// <returns>מיפוי קיבולות של קבוצות.</returns>
     private static Dictionary<GroupId, int> BuildGroupCapacities(
         InitialPlacementInput input,
         IReadOnlyList<GroupId> allGroupIds)
     {
-        var configuredCapacities = input.Constraints
+        var configuredCapacities = input.Constraints 
             .OfType<GroupSizeConstraint>()
             .ToDictionary(constraint => constraint.GroupId, constraint => constraint.MaxCapacity.Value);
 
@@ -253,6 +256,17 @@ public sealed class LocalRepairEngine
             groupId => configuredCapacities.TryGetValue(groupId, out var cap) ? cap : int.MaxValue);
     }
 
+    /// <summary>
+    /// תפקיד הפונקציה: בונה מצב יחידתי של השיבוץ.
+    /// </summary>
+    /// <param name="groups">קבוצות שכבר קיימות.</param>
+    /// <param name="unitIdToMembers">מיפוי יחידות למשתתפים.</param>
+    /// <param name="participantToUnitId">מיפוי משתתף ליחידת שיבוץ.</param>
+    /// <param name="allGroupIds">מזהי קבוצות שכבר קיימות.</param>
+    /// <param name="unitIdToGroupId">מיפוי יחידות לקבוצות.</param>
+    /// <param name="groupIdToUnitIds">מיפוי קבוצות ליחידות.</param>
+    /// <param name="splitError">שגיאה במקרה של פיצול יחידה, או ריק אם אין פיצול.</param>
+    /// <returns>true אם המצב נבנה בהצלחה, false אחרת.</returns>
     private static bool TryBuildUnitState(
         IReadOnlyList<Group> groups,
         IReadOnlyDictionary<int, IReadOnlyList<ParticipantId>> unitIdToMembers,
@@ -273,30 +287,31 @@ public sealed class LocalRepairEngine
         splitError = string.Empty;
 
         var assignedMembersByUnit = unitIdToMembers.Keys.ToDictionary(unitId => unitId, _ => new HashSet<ParticipantId>());
+        // כאן יוצרים מיפוי עבור כל יחידה של החברים ששובצו בפועל כדי לבדוק פיצול בהמשך
 
         foreach (var group in groups)
         {
             foreach (var participantId in group.ParticipantIds)
             {
-                if (!participantToUnitId.TryGetValue(participantId, out var unitId))
-                {
-                    splitError = $"Participant {participantId} has no placement unit.";
-                    return false;
-                }
+            if (!participantToUnitId.TryGetValue(participantId, out var unitId))
+            {
+                splitError = $"Participant {participantId} has no placement unit.";
+                return false;
+            }
 
-                if (unitIdToGroupId.TryGetValue(unitId, out var existingGroupId)
-                    && existingGroupId != group.Id)
-                {
-                    // אם אותה יחידה הופיעה בשתי קבוצות שונות, זה פיצול אסור של יחידת שיבוץ.
-                    splitError = $"Unit {unitId} is split between groups {existingGroupId} and {group.Id}.";
-                    return false;
-                }
+            if (unitIdToGroupId.TryGetValue(unitId, out var existingGroupId)
+                && existingGroupId != group.Id)
+            {
+                // אם אותה יחידה הופיעה בשתי קבוצות שונות, זה פיצול אסור של יחידת שיבוץ.
+                splitError = $"Unit {unitId} is split between groups {existingGroupId} and {group.Id}.";
+                return false;
+            }
 
-                unitIdToGroupId[unitId] = group.Id;
-                assignedMembersByUnit[unitId].Add(participantId);
+            unitIdToGroupId[unitId] = group.Id; //מיפוי יחידות לקבוצות
+            assignedMembersByUnit[unitId].Add(participantId); //מיפוי משתתף ליחידת שיבוץ שלמה
             }
         }
-
+        //בדיקת פיצול יחידה
         foreach (var unit in unitIdToMembers)
         {
             var assignedCount = assignedMembersByUnit[unit.Key].Count;
@@ -307,7 +322,7 @@ public sealed class LocalRepairEngine
                 return false;
             }
         }
-
+        //מיפוי יחידות לקבוצות
         foreach (var unit in unitIdToGroupId)
         {
             groupIdToUnitIds[unit.Value].Add(unit.Key);
@@ -315,6 +330,16 @@ public sealed class LocalRepairEngine
 
         return true;
     }
+    /// <summary>
+    /// תפקיד הפונקציה: מנסה להעביר יחידה שלמה מקבוצה לקבוצה אחרת או להחליף יחידה שלמה בין שתי קבוצות.
+    /// </summary>
+    /// <param name="unitIdToMembers">מיפוי משתתף ליחידת שיבוץ.</param>
+    /// <param name="unitIdToGroupId">מיפוי יחידות לקבוצות.</param>
+    /// <param name="groupIdToUnitIds">מיפוי קבוצות ליחידות.</param>
+    /// <param name="capacities">קיבולות של קבוצות.</param>
+    /// <param name="forbiddenLookup">טבלת איסורים.</param>
+    /// <param name="constraints">אילוצי הדומיין.</param>
+    /// <returns>true אם המהלך אפשרי מבחינת קיבולת ואיסורים.</returns>
 
     private bool TryApplyOneUnitLevelOperation(
         IReadOnlyDictionary<int, IReadOnlyList<ParticipantId>> unitIdToMembers,
@@ -332,40 +357,40 @@ public sealed class LocalRepairEngine
         // סינון מהיר (קיבולת/קונפליקט) -> אימות מלא עם IAssignmentValidator.
         var groupIds = groupIdToUnitIds.Keys.OrderBy(groupId => groupId.Value).ToList();
 
-        foreach (var sourceGroupId in groupIds)
+        foreach (var sourceGroupId in groupIds) // 
         {
-            foreach (var unitId in groupIdToUnitIds[sourceGroupId].ToList())
+        foreach (var unitId in groupIdToUnitIds[sourceGroupId].ToList())
+        {
+        foreach (var targetGroupId in groupIds.Where(groupId => groupId != sourceGroupId))
+        {
+            // מהלך ראשון: העברה של יחידה שלמה מקבוצה לקבוצה.
+            if (!CanMoveUnit(
+                    unitId,
+                    sourceGroupId,
+                    targetGroupId,
+                    groupIdToUnitIds,
+                    unitIdToMembers,
+                    capacities,
+                    forbiddenLookup))
             {
-                foreach (var targetGroupId in groupIds.Where(groupId => groupId != sourceGroupId))
-                {
-                    // מהלך ראשון: העברה של יחידה שלמה מקבוצה לקבוצה.
-                    if (!CanMoveUnit(
-                            unitId,
-                            sourceGroupId,
-                            targetGroupId,
-                            groupIdToUnitIds,
-                            unitIdToMembers,
-                            capacities,
-                            forbiddenLookup))
-                    {
-                        continue;
-                    }
-
-                    var candidateUnitToGroup = CloneUnitToGroup(unitIdToGroupId);
-                    var candidateGroupToUnits = CloneGroupToUnits(groupIdToUnitIds);
-                    // עובדים על עותק זמני כדי לא לשנות מצב עד שהמהלך מאושר.
-
-                    candidateGroupToUnits[sourceGroupId].Remove(unitId);
-                    candidateGroupToUnits[targetGroupId].Add(unitId);
-                    candidateUnitToGroup[unitId] = targetGroupId;
-
-                    if (IsValidCandidate(candidateGroupToUnits, unitIdToMembers, constraints))
-                    {
-                        ApplyCandidateState(unitIdToGroupId, groupIdToUnitIds, candidateUnitToGroup, candidateGroupToUnits);
-                        return true;
-                    }
-                }
+                continue;
             }
+
+            var candidateUnitToGroup = CloneUnitToGroup(unitIdToGroupId);
+            var candidateGroupToUnits = CloneGroupToUnits(groupIdToUnitIds);
+            // עובדים על עותק זמני כדי לא לשנות מצב עד שהמהלך מאושר.
+
+            candidateGroupToUnits[sourceGroupId].Remove(unitId);
+            candidateGroupToUnits[targetGroupId].Add(unitId);
+            candidateUnitToGroup[unitId] = targetGroupId;
+
+            if (IsValidCandidate(candidateGroupToUnits, unitIdToMembers, constraints))
+            {
+                ApplyCandidateState(unitIdToGroupId, groupIdToUnitIds, candidateUnitToGroup, candidateGroupToUnits);
+                return true;
+            }
+        }
+        }
         }
 
         for (var i = 0; i < groupIds.Count - 1; i++)
@@ -375,42 +400,42 @@ public sealed class LocalRepairEngine
                 var groupA = groupIds[i];
                 var groupB = groupIds[j];
 
-                foreach (var unitInA in groupIdToUnitIds[groupA].ToList())
+            foreach (var unitInA in groupIdToUnitIds[groupA].ToList())
+            {
+            foreach (var unitInB in groupIdToUnitIds[groupB].ToList())
+            {
+                // מהלך שני: החלפה של יחידה שלמה מול יחידה שלמה.
+                if (!CanSwapUnits(
+                        unitInA,
+                        unitInB,
+                        groupA,
+                        groupB,
+                        groupIdToUnitIds,
+                        unitIdToMembers,
+                        capacities,
+                        forbiddenLookup))
                 {
-                    foreach (var unitInB in groupIdToUnitIds[groupB].ToList())
-                    {
-                        // מהלך שני: החלפה של יחידה שלמה מול יחידה שלמה.
-                        if (!CanSwapUnits(
-                                unitInA,
-                                unitInB,
-                                groupA,
-                                groupB,
-                                groupIdToUnitIds,
-                                unitIdToMembers,
-                                capacities,
-                                forbiddenLookup))
-                        {
-                            continue;
-                        }
-
-                        var candidateUnitToGroup = CloneUnitToGroup(unitIdToGroupId);
-                        var candidateGroupToUnits = CloneGroupToUnits(groupIdToUnitIds);
-                        // גם כאן השינוי על עותק בלבד, ורק אחר כך מחילים.
-
-                        candidateGroupToUnits[groupA].Remove(unitInA);
-                        candidateGroupToUnits[groupA].Add(unitInB);
-                        candidateGroupToUnits[groupB].Remove(unitInB);
-                        candidateGroupToUnits[groupB].Add(unitInA);
-                        candidateUnitToGroup[unitInA] = groupB;
-                        candidateUnitToGroup[unitInB] = groupA;
-
-                        if (IsValidCandidate(candidateGroupToUnits, unitIdToMembers, constraints))
-                        {
-                            ApplyCandidateState(unitIdToGroupId, groupIdToUnitIds, candidateUnitToGroup, candidateGroupToUnits);
-                            return true;
-                        }
-                    }
+                    continue;
                 }
+
+                var candidateUnitToGroup = CloneUnitToGroup(unitIdToGroupId);
+                var candidateGroupToUnits = CloneGroupToUnits(groupIdToUnitIds);
+                // גם כאן השינוי על עותק בלבד, ורק אחר כך מחילים.
+
+                candidateGroupToUnits[groupA].Remove(unitInA);
+                candidateGroupToUnits[groupA].Add(unitInB);
+                candidateGroupToUnits[groupB].Remove(unitInB);
+                candidateGroupToUnits[groupB].Add(unitInA);
+                candidateUnitToGroup[unitInA] = groupB;
+                candidateUnitToGroup[unitInB] = groupA;
+
+                if (IsValidCandidate(candidateGroupToUnits, unitIdToMembers, constraints))
+                {
+                    ApplyCandidateState(unitIdToGroupId, groupIdToUnitIds, candidateUnitToGroup, candidateGroupToUnits);
+                    return true;
+                }
+            }
+            }
             }
         }
 
@@ -422,6 +447,14 @@ public sealed class LocalRepairEngine
     /// קלט עיקרי: מזהי יחידה וקבוצות, קיבולות וטבלת איסורים.
     /// פלט עיקרי: true אם המהלך אפשרי מבחינת קיבולת ואיסורים.
     /// </summary>
+    /// <param name="unitId"></param>
+    /// <param name="sourceGroupId">מזהי קבוצה מקור.</param>
+    /// <param name="targetGroupId">מזהי קבוצה יעד.</param>
+    /// <param name="groupIdToUnitIds">מיפוי קבוצות ליחידות.</param>
+    /// <param name="unitIdToMembers">מיפוי משתתף ליחידת שיבוץ.</param>
+    /// <param name="capacities">קיבולות של קבוצות.</param>
+    /// <param name="forbiddenLookup">טבלת איסורים.</param>
+    /// <returns>true אם המהלך אפשרי מבחינת קיבולת ואיסורים.</returns>
     private static bool CanMoveUnit(
         int unitId,
         GroupId sourceGroupId,

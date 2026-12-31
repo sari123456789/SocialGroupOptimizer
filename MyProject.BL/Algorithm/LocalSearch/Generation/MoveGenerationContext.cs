@@ -16,8 +16,8 @@ public sealed class MoveGenerationContext
     /// <param name="iterationsSinceImprovement">כמה איטרציות עברו ללא שיפור בציון.</param>
     /// <param name="isolatedParticipantCount">מספר משתתפים מבודדים.</param>
     /// <param name="weakGroupCount">מספר קבוצות חלשות (מדד-עזר).</param>
-    /// <param name="totalParticipants">סה״כ משתתפים — חייב להיות &gt; 0.</param>
-    /// <param name="totalGroups">סה״כ קבוצות — חייב להיות &gt; 0.</param>
+    /// <param name="totalParticipants">סה״כ משתתפים .</param>
+    /// <param name="totalGroups">סה״כ קבוצות </param>
     public MoveGenerationContext(
         int iterationIndex,
         int iterationsSinceImprovement,

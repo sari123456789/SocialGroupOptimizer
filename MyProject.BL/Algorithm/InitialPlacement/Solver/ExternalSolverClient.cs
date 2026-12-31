@@ -66,23 +66,25 @@ public sealed class ExternalSolverClient : IExternalSolverClient, IDisposable
             throw new ArgumentNullException(nameof(settings));
         }
 
-        var timeoutMs = settings.SolverTimeoutMs;
-        var submitWire = SolverJobWireMapper.ToSubmitWire(request, timeoutMs);
+        var timeoutMs = settings.SolverTimeoutMs;// טיימ אאוט
+        var submitWire = SolverJobWireMapper.ToSubmitWire(request, timeoutMs);// ממפה בקשה פנימית ל-wire JSON.
         var baseUrl = settings.SolverBaseUrl.TrimEnd('/');
-        var submitUri = new Uri($"{baseUrl}/api/v1/solver/jobs");
+        var submitUri = new Uri($"{baseUrl}/api/v1/solver/jobs");// שלב 1: שליחת job לפותר (POST JSON).
 
-        HttpResponseMessage submitResponse;
+        HttpResponseMessage submitResponse; // תשובת HTTP מהפותר על שליחת ה-job.
         try
         {
             // שלב 1: שליחת job לפותר (POST JSON).
             submitResponse = await _httpClient.PostAsJsonAsync(submitUri, submitWire, JsonOptions, cancellationToken)
                 .ConfigureAwait(false);
         }
+        // TaskCanceledException נזרק גם במקרה של timeout של HttpClient וגם במקרה של ביטול אסינכרוני.
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // timeout של HttpClient — לא ביטול מכוון.
             return CreateFailedResponse(isTimeout: true, "External solver request timed out before job submission.");
         }
+        // 
         catch (HttpRequestException ex)
         {
             return CreateFailedResponse(isTimeout: false, $"External solver communication failed: {ex.Message}");
@@ -152,6 +154,11 @@ public sealed class ExternalSolverClient : IExternalSolverClient, IDisposable
         return CreateFailedResponse(isTimeout: true, "External solver polling deadline exceeded.");
     }
 
+    /// <summary>
+    /// תפקיד: ממפה סטטוס wire מהפותר לתשובת פותר פנימית מנורמלת (<see cref="SolverResponse"/>).
+    /// </summary>
+    /// <param name="wire"></param>
+    /// <returns></returns>
     private static SolverResponse MapWireStatus(SolverJobStatusResponseWire wire)
     {
         // switch על סטטוס wire — מנרמל ל-SolverResponseStatus פנימי.
@@ -185,9 +192,21 @@ public sealed class ExternalSolverClient : IExternalSolverClient, IDisposable
         };
     }
 
+    /// <summary>
+    /// תפקיד: יוצר תשובת פותר נכשלת עם סטטוס Failed, IsTimeout לפי הפרמטר, והודעת שגיאה אחת או יותר.
+    /// </summary>
+    /// <param name="isTimeout"></param>
+    /// <param name="error"></param>
+    /// <returns></returns>
     private static SolverResponse CreateFailedResponse(bool isTimeout, string error) =>
         CreateFailedResponse(isTimeout, new[] { error });
 
+    /// <summary>
+    /// תפקיד: יוצר תשובת פותר נכשלת עם סטטוס Failed, IsTimeout לפי הפרמטר, ורשימת הודעות שגיאה.
+    /// </summary>
+    /// <param name="isTimeout"></param>
+    /// <param name="errors"></param>
+    /// <returns></returns>
     private static SolverResponse CreateFailedResponse(bool isTimeout, IReadOnlyList<string> errors) =>
         new(
             SolverResponseStatus.Failed,

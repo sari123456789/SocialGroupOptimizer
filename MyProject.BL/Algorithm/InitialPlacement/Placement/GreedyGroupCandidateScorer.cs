@@ -9,7 +9,7 @@ namespace MyProject.BL.Algorithm.InitialPlacement.Placement;
 /// </summary>
 internal sealed class GreedyGroupCandidateScorer
 {
-    private const double IsolationReductionBonus = 1.0; // בונוס קטן למשתתפים שמצמצמים בידוד (יש העד פנימיות)
+    private const double IsolationReductionBonus = 1.0; // בונוס קטן למשתתפים שמצמצמים בידוד (יש העדפות פנימיות)
     private const double EarlyFullGroupPenalty = 0.25;// עונש קטן לקבוצה שמלאה מוקדם מדי (שומר גמישות לשיבוץ הבא)
 
     private readonly IReadOnlyDictionary<ParticipantId, Participant> _participantsById;// מזהה משתתף  פרטי משתתף (לבדיקת תקינות והימנעות מטעויות במיפוי העד)

@@ -13,9 +13,6 @@ namespace MyProject.BL.Algorithm.SolutionState;
 /// </remarks>
 public sealed class AssignmentState
 {
-    /// <summary>
-
-    /// </summary>
     public AssignmentState(
         Dictionary<ParticipantId, GroupId> participantToGroup,
         Dictionary<GroupId, List<ParticipantId>> groupToParticipants,
@@ -46,24 +43,22 @@ public sealed class AssignmentState
     }
 
     /// <summary>
-    /// משתתף → קבוצה. lookup O(1).
+    /// משתתף -> קבוצה
     /// </summary>
-    /// <remarks>אין לערוך ישירות — רק דרך <see cref="LocalSearch.State.AssignmentStateUpdater"/>.</remarks>
     public Dictionary<ParticipantId, GroupId> ParticipantToGroup { get; }
 
     /// <summary>
-    /// קבוצה → רשימת משתתפים.
+    /// קבוצה -> רשימת משתתפים.
     /// </summary>
-    /// <remarks>אין לערוך ישירות — רק דרך <see cref="LocalSearch.State.AssignmentStateUpdater"/>.</remarks>
     public Dictionary<GroupId, List<ParticipantId>> GroupToParticipants { get; }
 
     /// <summary>
-    /// ציון נוכחי — יתעדכן ע"י מנוע ניקוד אחרי כל move (עתידי).
+    /// ציון נוכחי — יתעדכן ע"י מנוע ניקוד אחרי כל שינוי 
     /// </summary>
     public Score CurrentScore { get; set; }
 
     /// <summary>
-    /// hash לזיהוי מצב — מתעדכן incrementally ב-AssignmentStateUpdater.
+    /// hash לזיהוי מצב  
     /// </summary>
     public AssignmentHash CurrentHash { get; set; }
 }

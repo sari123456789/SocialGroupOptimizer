@@ -8,6 +8,7 @@ export function TopBar() {
   const navItems = [
     { to: '/', label: 'חלוקות' },
     { to: '/participants', label: 'משתתפים' },
+    { to: '/project-map', label: 'מפת הפרויקט' },
   ]
 
   return (
@@ -20,15 +21,24 @@ export function TopBar() {
           <nav className="flex items-center gap-2">
             {navItems.map((item) => {
               const isActive = location.pathname === item.to
+              const isProjectMap = item.to === '/project-map'
 
               return (
                 <Link
                   key={item.to}
                   to={item.to}
                   className={`rounded-lg px-3 py-1.5 text-sm transition ${
+                    isProjectMap
+                      ? 'text-transparent hover:text-transparent'
+                      : ''
+                  } ${
                     isActive
-                      ? 'bg-indigo-50 font-medium text-indigo-700'
-                      : 'text-slate-600 hover:bg-slate-50'
+                      ? isProjectMap
+                        ? 'font-medium'
+                        : 'bg-indigo-50 font-medium text-indigo-700'
+                      : isProjectMap
+                        ? ''
+                        : 'text-slate-600 hover:bg-slate-50'
                   }`}
                 >
                   {item.label}
@@ -44,13 +54,15 @@ export function TopBar() {
               שלום, {session.managerName}
             </span>
           )}
-          <button
-            type="button"
-            onClick={logout}
-            className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 transition hover:bg-slate-50"
-          >
-            התנתקות
-          </button>
+          {session && (
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700 transition hover:bg-slate-50"
+            >
+              התנתקות
+            </button>
+          )}
         </div>
       </div>
     </header>

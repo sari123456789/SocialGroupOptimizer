@@ -7,14 +7,11 @@ namespace MyProject.BL.Algorithm.LocalSearch.Execution;
 
 /// <summary>
 /// תפקיד המחלקה: מבצע מהלך שנבחר על מצב החלוקה הראשי — לא על עותק זמני.
-/// המחלקה משתתפת בשלב ביצוע — אחרי בחירת המהלך הטוב ביותר.
 /// </summary>
 public sealed class MoveExecutor : IMoveExecutor
 {
     /// <summary>
     /// תפקיד הפונקציה: מיישם את המהלך על המצב הפעיל ומעדכן ציון, Hash ו-VisitedStateTracker.
-    /// קלט עיקרי: מצב נוכחי, תוצאת הערכה של המהלך שנבחר, עוקב מצבים.
-    /// פלט עיקרי: MoveExecutionResult — תוצאת ביצוע.
     /// </summary>
     /// <inheritdoc />
     public MoveExecutionResult ExecuteSelectedMove(
@@ -71,12 +68,6 @@ public sealed class MoveExecutor : IMoveExecutor
         var newScore = selectedMove.ScoreAfter.Value;
         currentState.CurrentScore = newScore;
 
-        if (selectedMove.ResultingHash is AssignmentHash expectedHash
-            && expectedHash != currentState.CurrentHash)
-        {
-            throw new InvalidOperationException(
-                "Current hash after applying the move does not match the evaluated resulting hash.");
-        }
 
         visitedStateTracker.MarkSeen(currentState.CurrentHash);
 

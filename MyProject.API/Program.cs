@@ -71,7 +71,7 @@ builder.Services.AddScoped<ParticipantsExcelWorkbookReader>();
 // AddScoped — מאמת מבנה ותוכן Excel
 builder.Services.AddScoped<ParticipantsExcelValidator>();
 
-// ===== שלב 3: אימות =====
+//  שלב 3: אימות 
 // AddScoped — שירות התחברות (בדיקת סיסמה מול המסד)
 builder.Services.AddScoped<AuthService>();
 // AddScoped — הנפקת JWT לאחר התחברות מוצלחת
@@ -79,7 +79,7 @@ builder.Services.AddScoped<JwtTokenService>();
 // Configure<T> — קושר קטע הגדרות מ-appsettings לאובייקט JwtSettings (Options pattern)
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
 
-// ===== שלב 4: רישום שכבת BL (Singleton) =====
+//  שלב 4: רישום שכבת BL (Singleton) 
 // AddSingleton — מופע יחיד לכל חיי האפליקציה; BindFromConfiguration קורא קטע "Algorithm"
 builder.Services.AddSingleton(AlgorithmSettingsRegistration.BindFromConfiguration(builder.Configuration));
 // AddSingleton<I,T> — רושם ConstraintEngine כמימוש של IAssignmentValidator
@@ -186,7 +186,7 @@ builder.Services.AddCors(options =>
 // var — Build() סוגר רישום שירותים ויוצר WebApplication מוכן להרצה
 var app = builder.Build();
 
-// ===== שלב 7: אתחול Development בלבד =====
+//  שלב 7: אתחול Development בלבד 
 // if — בודק אם סביבת הריצה היא Development (מ-appsettings / משתנה סביבה)
 if (app.Environment.IsDevelopment())
 {
@@ -202,7 +202,7 @@ if (app.Environment.IsDevelopment())
     }
 }
 
-// ===== שלב 8: Middleware pipeline =====
+//  שלב 8: Middleware pipeline 
 // UseHttpsRedirection — middleware שמפנה בקשות HTTP ל-HTTPS
 app.UseHttpsRedirection();
 // UseCors — middleware שמוסיף כותרות CORS לתשובות

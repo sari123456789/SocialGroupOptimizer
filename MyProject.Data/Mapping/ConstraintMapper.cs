@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using MyProject.Core.Domain.Constraints;
@@ -20,6 +20,15 @@ namespace MyProject.Data.Mapping;
 /// </summary>
 public static class ConstraintMapper
 {
+    /// <summary>
+    /// תפקיד הפונקציה: מיפוי אילוצי חובה בין שני משתתפים באותה ריצת שיבוץ.
+    /// </summary>
+    /// <param name="rows">רשימת שורות נתונים מסוג DataMandatoryPairConstraint</param>
+    /// <param name="context">קונטקסט שיבוץ במסד הנתונים</param>
+    /// <param name="participantIdentityByDbParticipantId">מיפוי מזהה משתתף למזהה משתתף בתור בליבה</param>
+    /// <param name="assignmentDbId">מזהה שיבוץ</param>
+    /// <returns>רשימת אילוצי שיבוץ חוקיים</returns>
+    /// <exception cref="ArgumentNullException">נפילה במקרה שהקלט חסר</exception>
     public static IReadOnlyList<CoreMandatoryPairConstraint> MapMandatoryPairs(
         IEnumerable<DataMandatoryPairConstraint> rows,
         ParticipantAssignmentContext context,
@@ -34,6 +43,15 @@ public static class ConstraintMapper
             .ToList();
     }
 
+    /// <summary>
+    /// תפקיד הפונקציה: מיפוי אילוצי איסור בין שני משתתפים באותה ריצת שיבוץ.
+    /// </summary>
+    /// <param name="rows">רשימת שורות נתונים מסוג DataForbiddenPairConstraint</param>
+    /// <param name="context">קונטקסט שיבוץ במסד הנתונים</param>
+    /// <param name="participantIdentityByDbParticipantId">מיפוי מזהה משתתף למזהה משתתף בתור בליבה</param>
+    /// <param name="assignmentDbId">מזהה שיבוץ</param>
+    /// <returns>רשימת אילוצי שיבוץ חוקיים</returns>
+    /// <exception cref="ArgumentNullException">נפילה במקרה שהקלט חסר</exception>
     public static IReadOnlyList<CoreForbiddenPairConstraint> MapForbiddenPairs(
         IEnumerable<DataForbiddenPairConstraint> rows,
         ParticipantAssignmentContext context,
@@ -48,6 +66,13 @@ public static class ConstraintMapper
             .ToList();
     }
 
+    /// <summary>
+    /// תפקיד הפונקציה: מיפוי אילוצי גודל קבוצה.
+    /// </summary>
+    /// <param name="rows">רשימת שורות נתונים מסוג DataGroupSizeConstraint</param>
+    /// <param name="assignmentDbId">מזהה שיבוץ</param>
+    /// <returns>רשימת אילוצי גודל קבוצה</returns>
+    /// <exception cref="ArgumentNullException">נפילה במקרה שהקלט חסר</exception>
     public static IReadOnlyList<CoreGroupSizeConstraint> MapGroupSizeConstraints(
         IEnumerable<DataGroupSizeConstraint> rows,
         int assignmentDbId)
@@ -65,7 +90,13 @@ public static class ConstraintMapper
                 new GroupCapacity(row.MaxGroupSize)))
             .ToList();
     }
-
+    /// <summary>
+    /// תפקיד הפונקציה: מיפוי אילוצי כמות קבוצות.
+    /// </summary>
+    /// <param name="rows">רשימת שורות נתונים מסוג DataGroupCountConstraint</param>
+    /// <param name="assignmentDbId">מזהה שיבוץ</param>
+    /// <returns>אילוץ כמות קבוצות</returns>
+    /// <exception cref="ArgumentNullException">נפילה במקרה שהקלט חסר</exception>
     public static CoreGroupCountConstraint? MapGroupCountConstraint(
         IEnumerable<DataGroupCountConstraint> rows,
         int assignmentDbId)
@@ -98,8 +129,7 @@ public static class ConstraintMapper
         ParticipantAssignmentContext context,
         IReadOnlyDictionary<int, ParticipantId> participantIdentityByDbParticipantId,
         int assignmentDbId,
-        int participantCount = 0,
-        long maxScaledDeviation = ClassificationProportionalBalanceConstraint.DefaultMaxScaledDeviation)
+        long maxScaledDeviation)
     {
         if (rows is null)
         {
@@ -158,7 +188,13 @@ public static class ConstraintMapper
 
         return constraints;
     }
-
+    /// <summary>
+    /// תפקיד הפונקציה: בדיקת קלטים עבור מיפוי אילוצי חובה ואיסור.
+    /// </summary>
+    /// <param name="rows">רשימת שורות נתונים</param>
+    /// <param name="context">קונטקסט שיבוץ במסד הנתונים</param>
+    /// <param name="participantIdentityByDbParticipantId">מיפוי מזהה משתתף למזהה משתתף בתור בליבה</param>
+    /// <exception cref="ArgumentNullException">נפילה במקרה שהקלט חסר</exception>
     private static void ValidatePairMappingInputs(
         object rows,
         ParticipantAssignmentContext context,
@@ -179,7 +215,13 @@ public static class ConstraintMapper
             throw new ArgumentNullException(nameof(participantIdentityByDbParticipantId));
         }
     }
-
+    /// <summary>
+    /// תפקיד הפונקציה: מיפוי אילוצי חובה בין שני משתתפים באותה ריצת שיבוץ.
+    /// </summary>
+    /// <param name="row">שורת נתונים מסוג DataMandatoryPairConstraint</param>
+    /// <param name="context">קונטקסט שיבוץ במסד הנתונים</param>
+    /// <param name="participantIdentityByDbParticipantId">מיפוי מזהה משתתף למזהה משתתף בתור בליבה</param>
+    /// <returns>אילוץ חובה בין שני משתתפים</returns>
     private static CoreMandatoryPairConstraint MapMandatoryPair(
         DataMandatoryPairConstraint row,
         ParticipantAssignmentContext context,
@@ -189,7 +231,13 @@ public static class ConstraintMapper
         var participantB = ResolveParticipantId(row.SecondParticipantAssignmentId, context, participantIdentityByDbParticipantId);
         return new CoreMandatoryPairConstraint(participantA, participantB);
     }
-
+    /// <summary>
+    /// תפקיד הפונקציה: מיפוי אילוצי איסור בין שני משתתפים באותה ריצת שיבוץ.
+    /// </summary>
+    /// <param name="row">שורת נתונים מסוג DataForbiddenPairConstraint</param>
+    /// <param name="context">קונטקסט שיבוץ במסד הנתונים</param>
+    /// <param name="participantIdentityByDbParticipantId">מיפוי מזהה משתתף למזהה משתתף בתור בליבה</param>
+    /// <returns>אילוץ איסור בין שני משתתפים</returns>
     private static CoreForbiddenPairConstraint MapForbiddenPair(
         DataForbiddenPairConstraint row,
         ParticipantAssignmentContext context,
@@ -199,7 +247,14 @@ public static class ConstraintMapper
         var participantB = ResolveParticipantId(row.SecondParticipantAssignmentId, context, participantIdentityByDbParticipantId);
         return new CoreForbiddenPairConstraint(participantA, participantB);
     }
-
+    /// <summary>
+    /// תפקיד הפונקציה: פונקציה עזרת לפתח את המזהה של משתתף מתוך המזהה של השיבוץ במסד הנתונים.
+    /// </summary>
+    /// <param name="participantAssignmentId">מזהה שיבוץ במסד הנתונים</param>
+    /// <param name="context">קונטקסט שיבוץ במסד הנתונים</param>
+    /// <param name="participantIdentityByDbParticipantId">מיפוי מזהה משתתף למזהה משתתף בתור בליבה</param>
+    /// <returns>מזהה משתתף בתור בליבה</returns>
+    /// <exception cref="InvalidOperationException">נפילה במקרה שהמזהה של השיבוץ במסד הנתונים לא קיים במיפוי</exception>
     private static ParticipantId ResolveParticipantId(
         int participantAssignmentId,
         ParticipantAssignmentContext context,
@@ -215,7 +270,7 @@ public static class ConstraintMapper
     }
 
     /// <summary>
-    /// מפה מרכזת לכל משתתפי השיבוץ: זהות → (מימד → רמה). משמש את אילוצי הסיווג בליבה.
+    /// מפה מרכזת לכל משתתפי השיבוץ: זהות -> (מימד -> רמה). משמש את אילוצי הסיווג בליבה.
     /// </summary>
     private static IReadOnlyDictionary<ParticipantId, IReadOnlyDictionary<ClassificationDimensionCode, ClassificationLevelCode>> BuildParticipantClassificationsMap(
         IEnumerable<ParticipantClassification> participantClassifications,
@@ -240,12 +295,6 @@ public static class ConstraintMapper
                     throw new InvalidOperationException(
                         $"Duplicate classification dimension '{dimension}' for participant {participantId}.");
                 }
-            }
-
-            if (map.Count == 0)
-            {
-                throw new InvalidOperationException(
-                    $"Participant with DbParticipantId {dbParticipantId} must have at least one mapped classification.");
             }
 
             classificationsByParticipant[participantId] = map;

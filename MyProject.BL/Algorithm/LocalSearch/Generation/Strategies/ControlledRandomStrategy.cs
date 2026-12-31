@@ -11,8 +11,6 @@ namespace MyProject.BL.Algorithm.LocalSearch.Generation.Strategies;
 /// <remarks>
 /// <para>בעיה: סטגנציה — החיפוש נתקע במינימום מקומי ואין מועמדים מכוונים טובים.</para>
 /// <para>פתרון: ייצור מספר מצומצם של החלפות אקראיות בין קבוצות, ל-diversification.</para>
-/// <para>שימוש: fallback בלבד — עדיפות נמוכה ביותר; seed קבוע ל-reproducibility.</para>
-/// <para>אסור: הערכת ציון, אימות חוקיות או ביצוע ה-move.</para>
 /// </remarks>
 public sealed class ControlledRandomStrategy : IMoveCandidateStrategy
 {
@@ -85,7 +83,6 @@ public sealed class ControlledRandomStrategy : IMoveCandidateStrategy
 
         for (var attempt = 0; attempt < MaxRandomCandidates; attempt++)
         {
-            // Random.Next(upperBound) — מחזיר [0, upperBound) שלם; אינדקס לרשימת הקבוצות.
             // אם אותו אינדקס — continue מדלג על ניסיון (לא Swap בתוך אותה קבוצה).
             var firstGroupIndex = _random.Next(nonEmptyGroups.Count);
             var secondGroupIndex = _random.Next(nonEmptyGroups.Count);
@@ -113,4 +110,4 @@ public sealed class ControlledRandomStrategy : IMoveCandidateStrategy
 
         return proposals;
     }
-}
+} 

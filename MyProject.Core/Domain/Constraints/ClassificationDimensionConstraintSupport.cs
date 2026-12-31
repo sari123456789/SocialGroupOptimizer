@@ -13,9 +13,9 @@ namespace MyProject.Core.Domain.Constraints;
 internal static class ClassificationDimensionConstraintSupport
 {
     /// <summary>
-    /// מחזיר את רמת הערך של המשתתף במימד המבוקש, רק אם היא אחת מהרמות המותרות לאילוץ.
+    /// 
     /// </summary>
-    /// <returns>null אם אין מימד במילון, או שהרמה לא ברשימת הרמות המותרות.</returns>
+    /// <returns> מחזיר את רמת הערך של המשתתף במימד המבוקש, רק אם היא אחת מהרמות המותרות לאילוץ.</returns>
     public static ClassificationLevelCode? TryGetLevelInDimension(
         IReadOnlyDictionary<ClassificationDimensionCode, ClassificationLevelCode> participantClassifications,
         ClassificationDimensionCode targetDimension,

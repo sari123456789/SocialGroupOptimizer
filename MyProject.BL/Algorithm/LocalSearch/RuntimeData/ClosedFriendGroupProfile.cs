@@ -53,41 +53,27 @@ public sealed class ClosedFriendGroupProfile
     /// <summary>
     /// מזהה הקלאסטר — ייחודי בתוך FriendClusterIndex.
     /// </summary>
-    /// <remarks>
-    /// <para>נקרא מ-: MoveGenerator עתידי — לסינון קלאסטרים לפי מזהה.</para>
-    /// </remarks>
     public int ClusterId { get; }
 
     /// <summary>
     /// רשימת חברי הקלאסטר (רכיב קשיר בגרף הדדי).
     /// </summary>
-    /// <remarks>
-    /// <para>נקרא מ-: MoveGenerator עתידי — לבחירת moves שמאחדים קלאסטר.</para>
-    /// </remarks>
     public IReadOnlyList<ParticipantId> Members { get; }
 
     /// <summary>
     /// מספר קשרים הדדיים בתוך הקלאסטר.
     /// </summary>
-    /// <remarks>
-    /// <para>נקרא מ-: IAssignmentScorer עתידי — לחישוב ציון לכידות קלאסטר.</para>
-    /// </remarks>
     public int MutualConnectionCount { get; }
 
     /// <summary>
     /// צפיפות קשרים — יחס קשרים קיימים לקשרים אפשריים (0..1).
     /// </summary>
-    /// <remarks>
-    /// <para>נקרא מ-: MoveGenerator עתידי — לעדיפות קלאסטרים צפופים.</para>
-    /// </remarks>
     public double DensityScore { get; }
 
     /// <summary>
     /// קבוצות השיבוץ הנוכחיות של חברי הקלאסטר (ייחודיות, ממוינות).
     /// </summary>
-    /// <remarks>
-    /// <para>נקרא מ-: MoveGenerator עתידי — לזיהוי פיצול בין קבוצות.</para>
-    /// </remarks>
+
     public IReadOnlyList<GroupId> CurrentGroupIds { get; }
 
     /// <summary>
@@ -95,7 +81,6 @@ public sealed class ClosedFriendGroupProfile
     /// </summary>
     /// <remarks>
     /// <para>תפקיד: דגל לזיהוי קלאסטרים שיש לנסות לאחד.</para>
-    /// <para>נקרא מ-: MoveGenerator עתידי — אין שימוש חיצוני כרגע.</para>
     /// </remarks>
     public bool IsSplitAcrossGroups { get; }
 }

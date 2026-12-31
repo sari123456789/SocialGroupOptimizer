@@ -13,7 +13,7 @@ public sealed class ExplanationReason
     /// </summary>
     /// <param name="code">קוד הסיבה האחיד.</param>
     /// <param name="message">הודעה מילולית (עברית) להצגה למנהל.</param>
-    /// <param name="weight">משקל/עוצמה מספרית של הסיבה (למשל מספר התאמות או דלתת ציון).</param>
+    /// <param name="weight">משקל/עוצמה מספרית של הסיבה .</param>
     public ExplanationReason(ExplanationReasonCode code, string message, double weight)
     {
         Code = code;

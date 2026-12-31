@@ -16,10 +16,10 @@ public sealed class LocalSearchInput
     /// </summary>
     public LocalSearchInput(
         AssignmentState initialState, // מצב התחלתי — מתעדכן in-place במהלך החיפוש
-        IReadOnlyList<Participant> participants, // כל המשתתפים — ל-RuntimeDataBuilder ולהערכה
+        IReadOnlyList<Participant> participants, // כל המשתתפים
         IReadOnlyList<IConstraint> constraints, // אילוצים — מועברים להערכת מועמדים
-        ScoringWeights scoringWeights, // משקלות ניקוד — ל
-        Score? initialScore = null) // ציון התחלתי לתיעוד — אם 
+        ScoringWeights scoringWeights, // משקלות ניקוד
+        Score? initialScore = null) // ציון התחלתי לתיעוד  
     {
         InitialState = initialState ?? throw new ArgumentNullException(nameof(initialState));
         Participants = participants ?? throw new ArgumentNullException(nameof(participants));
@@ -34,16 +34,16 @@ public sealed class LocalSearchInput
         InitialScore = initialScore;
     }
 
-    /// <summary>מצב החלוקה ההתחלתי — מתעדכן in-place במהלך החיפוש.</summary>
+    /// <summary>מצב החלוקה ההתחלתי </summary>
     public AssignmentState InitialState { get; }
 
-    /// <summary>כל המשתתפים — ל-RuntimeDataBuilder ולהערכה.</summary>
+    /// <summary>כל המשתתפים </summary>
     public IReadOnlyList<Participant> Participants { get; }
 
     /// <summary>אילוצים — מועברים להערכת מועמדים.</summary>
     public IReadOnlyList<IConstraint> Constraints { get; }
 
-    /// <summary>משקלות ניקוד — ל-MoveEvaluationContext.</summary>
+    /// <summary>משקלות ניקוד </summary>
     public ScoringWeights ScoringWeights { get; }
 
     /// <summary>ציון התחלתי לתיעוד — אם null, נלקח מ-InitialState.CurrentScore.</summary>

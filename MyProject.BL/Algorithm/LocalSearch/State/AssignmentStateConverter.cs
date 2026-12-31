@@ -7,9 +7,6 @@ namespace MyProject.BL.Algorithm.LocalSearch.State;
 /// <summary>
 /// המרה מ-<see cref="AssignmentState"/> חזרה ל-<see cref="Assignment"/> ב-Core.
 /// </summary>
-/// <remarks>
-/// נקרא מ-: מתזמר Local Search עתידי, שכבת API — אין שימוש חיצוני כרגע.
-/// </remarks>
 public static class AssignmentStateConverter
 {
     /// <summary>
@@ -42,11 +39,6 @@ public static class AssignmentStateConverter
             throw new ArgumentNullException(nameof(groupToParticipants));
         }
 
-        // LINQ pipeline:
-        // 1) Where — מסנן קבוצות ריקות (אחרי moves ייתכנו קבוצות בלי משתתפים).
-        // 2) OrderBy — סדר יציב לפי מספר קבוצה (GroupId.Value).
-        // 3) Select — כל entry הופך ל-Group(entry.Key, entry.Value).
-        // 4) new Assignment(groups) — ctor ב-Core מקבל IEnumerable<Group>.
         var groups = groupToParticipants
             .Where(entry => entry.Value.Count > 0)
             .OrderBy(entry => entry.Key.Value)
